@@ -158,7 +158,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
       mimeType: 'application/pdf'
     });
 
-    setUploadSuccessMsg('Document securely added to your private vault.');
+    setUploadSuccessMsg('Document details saved in this browser demo. No file contents were uploaded.');
     setDocTitle('');
     setDocFileName('');
     setTimeout(() => {
@@ -192,10 +192,10 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-emerald-500/30">
                 Student Academic Portal
               </span>
-              <span className="text-xs text-slate-400">Authenticated Student Account</span>
+              <span className="text-xs text-slate-400">Demo student view</span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Strict Academic Isolation • Private Academic Ledger
+              Fictional sample records • no production access isolation
             </p>
           </div>
         </div>
@@ -765,12 +765,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="bg-emerald-50 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3" />
-                      <span>Verified</span>
+                      <span>Demo record</span>
                     </span>
                     <button
-                      onClick={() => alert(`Downloading secure document token: ${doc.accessToken}`)}
+                      onClick={() => alert('Document downloads are not implemented in this browser demo.')}
                       className="p-2 rounded-xl bg-white hover:bg-slate-200 border border-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
-                      title="Download Secure PDF"
+                      title="Download unavailable in demo"
                     >
                       <Download className="w-4 h-4" />
                     </button>
@@ -885,18 +885,18 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
       {activeTab === 'support' && (
         <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-xs space-y-6">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Confidential Student Well-Being &amp; Academic Care</h3>
+            <h3 className="text-lg font-bold text-slate-900">Student Well-Being &amp; Academic Care Demo</h3>
             <p className="text-xs text-slate-500">
-              Submit a confidential support inquiry directly to the campus psychologist or request a 1-on-1 session with your mentor.
+              Submit a sample support inquiry or request a 1-on-1 session with your mentor. This prototype is not a confidential channel.
             </p>
           </div>
 
           {supportSubmitted ? (
             <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
               <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-              <h4 className="font-bold text-slate-900 text-base">Inquiry Submitted Confidentially</h4>
+              <h4 className="font-bold text-slate-900 text-base">Demo inquiry recorded</h4>
               <p className="text-xs text-slate-600">
-                The student counselor has received your note in the secure vault. You will be contacted via private meeting slot.
+                The inquiry was recorded in the demo only. It was not sent to a counselor or stored in a secure vault.
               </p>
             </div>
           ) : (

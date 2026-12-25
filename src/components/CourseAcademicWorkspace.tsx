@@ -184,7 +184,7 @@ export const CourseAcademicWorkspace: React.FC<CourseAcademicWorkspaceProps> = (
       setAttendanceFeedback({
         type: 'success',
         message: finalize
-          ? `Attendance finalized! SMS notifications dispatched to parents.`
+          ? 'Demo attendance finalized. No SMS notifications were sent.'
           : 'Draft attendance saved successfully.',
       });
       setTimeout(() => setAttendanceFeedback(null), 4500);
@@ -276,7 +276,7 @@ export const CourseAcademicWorkspace: React.FC<CourseAcademicWorkspaceProps> = (
       setMarksFeedback({
         type: 'success',
         message: finalize
-          ? `${assessmentType} marks finalized and locked in course ledger.`
+          ? `Demo ${assessmentType} marks finalized. No official registry or signed audit record was created.`
           : `Draft ${assessmentType} marks saved.`,
       });
       setTimeout(() => setMarksFeedback(null), 4000);
@@ -867,7 +867,7 @@ export const CourseAcademicWorkspace: React.FC<CourseAcademicWorkspaceProps> = (
               {/* Action Buttons: Save Draft & Finalize */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                 <span className="text-xs text-slate-500">
-                  Finalizing will automatically log an official audit trail and trigger simulated SMS to parents for absentees.
+                  Finalizing affects this prototype only; it does not create an official audit record or send SMS.
                 </span>
 
                 <div className="flex items-center gap-2">
@@ -886,7 +886,7 @@ export const CourseAcademicWorkspace: React.FC<CourseAcademicWorkspaceProps> = (
                     className="px-5 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold rounded-full transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{savingAttendance ? 'Processing...' : 'Finalize & Dispatch SMS'}</span>
+                    <span>{savingAttendance ? 'Processing...' : 'Finalize Demo Attendance'}</span>
                   </button>
                 </div>
               </div>
@@ -989,7 +989,7 @@ export const CourseAcademicWorkspace: React.FC<CourseAcademicWorkspaceProps> = (
               {/* Marks Save Buttons */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                 <span className="text-xs text-slate-500">
-                  Finalizing will commit scores to the academic registry and log faculty authentication signatures.
+                  Finalizing affects this prototype only; scores are not committed to an official registry or signed by faculty credentials.
                 </span>
 
                 <div className="flex items-center gap-2">

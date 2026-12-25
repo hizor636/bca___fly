@@ -87,8 +87,6 @@ export const SuperAdminConsole: React.FC<SuperAdminConsoleProps> = ({
     toggleSecurityIncident,
     attendanceSettings,
     updateAttendanceSettings,
-    smsSettings,
-    updateSmsSettings,
     courses,
   } = useDemoStore();
 
@@ -119,7 +117,6 @@ export const SuperAdminConsole: React.FC<SuperAdminConsoleProps> = ({
   // Global settings state
   const [globalConfig, setGlobalConfig] = useState({
     attendanceCutoffTime: attendanceSettings?.dailyCutoffTime || '11:30',
-    smsOnAbsenceFinalization: smsSettings?.automatedAbsenceSms ?? true,
     notificationChannel: 'SMS + Email',
     academicYearLocked: false,
     zeroTrustIpRestriction: true,
@@ -576,7 +573,7 @@ export const SuperAdminConsole: React.FC<SuperAdminConsoleProps> = ({
                   </li>
                   <li className="flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                    <span>SMS on Absence: <strong>{globalConfig.smsOnAbsenceFinalization ? 'Automated' : 'Manual'}</strong></span>
+                    <span>SMS on Absence: <strong>Not configured in demo</strong></span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
@@ -661,7 +658,7 @@ export const SuperAdminConsole: React.FC<SuperAdminConsoleProps> = ({
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Provisioned Institutions &amp; Campuses</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Multi-tenant isolation ensures strict cryptographic and database separation across university branches.
+                  Sample tenant entries share this frontend state; cryptographic and database separation are not implemented.
                 </p>
               </div>
 
@@ -1131,12 +1128,12 @@ export const SuperAdminConsole: React.FC<SuperAdminConsoleProps> = ({
           {/* Cluster Telemetry */}
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Zero-Trust Cluster Status</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Demo Status (Not Measured)</span>
               <div className="text-xl font-bold text-emerald-700 flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Healthy · Enforcing Isolation</span>
+                <span>Prototype · No isolation enforcement</span>
               </div>
-              <p className="text-[11px] text-slate-500">Cross-tenant queries cryptographically isolated</p>
+              <p className="text-[11px] text-slate-500">Tenant isolation is not implemented in this frontend.</p>
             </div>
 
             <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs space-y-1">
@@ -1202,7 +1199,7 @@ export const SuperAdminConsole: React.FC<SuperAdminConsoleProps> = ({
           <div>
             <h2 className="text-lg font-bold text-slate-900">Global Governance Settings</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              These institutional parameters are consumed live by Admin Control, Attendance Rules, and SMS Gateway modules.
+              These settings update prototype state only; they do not configure a production service or send notifications.
             </p>
           </div>
 
@@ -1236,20 +1233,12 @@ export const SuperAdminConsole: React.FC<SuperAdminConsoleProps> = ({
             </div>
 
             <div className="sm:col-span-2 pt-2 space-y-3">
-              <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={globalConfig.smsOnAbsenceFinalization}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setGlobalConfig((prev) => ({ ...prev, smsOnAbsenceFinalization: checked }));
-                    updateSmsSettings({ automatedAbsenceSms: checked });
-                  }}
-                  className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 w-4 h-4"
-                />
+              <div className="flex items-start gap-2.5 text-xs text-slate-700">
                 <Bell className="w-4 h-4 text-amber-500" />
-                <span>Automatically dispatch SMS to parents upon absence finalization</span>
-              </label>
+                <span>
+                  Automatic parent SMS on absence finalization is not implemented in this prototype; this setting does not send notifications.
+                </span>
+              </div>
 
               <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer select-none">
                 <input

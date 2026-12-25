@@ -230,7 +230,7 @@ export const PlatformDashboardView: React.FC<PlatformDashboardViewProps> = ({
             <div>
               <h3 className="text-lg font-bold text-slate-900">Onboarded Academic Institutions</h3>
               <p className="text-xs text-slate-500">
-                Independent tenant environments isolated by university domain and cryptographic scope.
+                Sample tenant records in one frontend state. Domain separation and cryptographic isolation are not implemented.
               </p>
             </div>
             <button
@@ -443,13 +443,13 @@ export const PlatformDashboardView: React.FC<PlatformDashboardViewProps> = ({
             <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
               <h4 className="font-bold text-slate-900 text-sm">Download Full Cluster Snapshot</h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Generate an encrypted JSON snapshot of all 29 schema tables including audit trails and marks ledgers.
+                Snapshot export is not implemented. This prototype does not encrypt or download a database archive.
               </p>
               <button
-                onClick={() => alert('Snapshot downloaded successfully (simulated).')}
+                onClick={() => alert('Snapshot export is not implemented in this browser demo.')}
                 className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-semibold transition-colors cursor-pointer"
               >
-                Export Encrypted Snapshot
+                Snapshot export unavailable
               </button>
             </div>
 

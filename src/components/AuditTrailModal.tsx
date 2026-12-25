@@ -57,7 +57,7 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({ onClose }) => 
                 Governance &amp; Audit Trail
               </h3>
               <p className="text-xs text-slate-400">
-                Immutable record of attendance finalizations, SMS dispatches, mentoring sessions, and setting updates.
+                Demo event list stored in frontend state. It is not immutable or cryptographically verified.
               </p>
             </div>
           </div>
@@ -172,8 +172,8 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({ onClose }) => 
         </div>
 
         <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
-          <span>Displaying {filteredLogs.length} verified immutable audit records</span>
-          <span>Hash verification: SHA-256 Validated</span>
+          <span>Displaying {filteredLogs.length} demo audit records</span>
+          <span>Cryptographic verification is not implemented</span>
         </div>
       </div>
     </div>

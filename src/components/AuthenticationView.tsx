@@ -168,7 +168,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
   function handleMfaSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (mfaCode.trim().length < 4) {
-      setError('Please enter the 6-digit verification code.');
+      setError('Enter at least 4 characters to continue the demo.');
       return;
     }
     if (pendingRole) {
@@ -227,7 +227,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
               className="mt-3 text-[12.5px] leading-snug text-slate-400"
               style={{ fontFamily: "'IBM Plex Sans', sans-serif" }}
             >
-              Institutional access, verified by role.
+              Demo sign-in for prototype role views.
             </p>
           </div>
 
@@ -272,7 +272,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
             className="px-5 py-4 border-t border-white/10 text-[10px] text-slate-600 tracking-wider"
             style={{ fontFamily: "'IBM Plex Mono', monospace" }}
           >
-            SESSION · TLS 1.3 · AES-256
+            BROWSER DEMO · FICTIONAL DATA ONLY
           </div>
         </div>
 
@@ -354,7 +354,10 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                   {role.label} sign-in
                 </h1>
                 <p className="mt-2 text-[13.5px] text-slate-500 max-w-[40ch] leading-relaxed">
-                  Verified access routes to the {role.platform} once your role is confirmed server-side.
+                  This prototype checks a sample account in the browser; it does not authenticate with a server.
+                </p>
+                <p className="mt-3 max-w-[40ch] rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+                  Demo only. Do not enter real passwords or student information. Client-side checks are not a production security boundary.
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-7 space-y-4.5 max-w-[360px]">
@@ -497,16 +500,16 @@ function SuccessPanel({ role, successRole }: { role: RoleDef; successRole: UserR
         className="text-[11px] tracking-widest text-emerald-600 uppercase font-bold"
         style={{ fontFamily: "'IBM Plex Mono', monospace" }}
       >
-        SESSION CREATED
+        DEMO SESSION
       </p>
       <h2
         className="mt-2 text-[24px] text-slate-900 font-bold"
         style={{ fontFamily: "'Source Serif 4', serif" }}
       >
-        Identity Verified
+        Demo account accepted
       </h2>
       <p className="mt-2 text-[13.5px] text-slate-500">
-        Role confirmed server-side. Redirecting to your workspace…
+        Opening the prototype role view…
       </p>
       <div className="mt-4 border border-slate-200 rounded-xl px-4 py-3 flex items-center justify-between bg-slate-50">
         <span className="text-[13.5px] text-slate-900 font-medium">{role.platform}</span>
@@ -548,29 +551,26 @@ function MfaPanel({
         className="text-[11px] tracking-widest text-amber-600 uppercase font-bold"
         style={{ fontFamily: "'IBM Plex Mono', monospace" }}
       >
-        STEP-UP VERIFICATION
+        DEMO-ONLY STEP-UP
       </p>
       <h2
         className="mt-2 text-[24px] text-slate-900 font-bold"
         style={{ fontFamily: "'Source Serif 4', serif" }}
       >
-        Multi-Factor Authentication
+        Admin verification simulation
       </h2>
       <p className="mt-2 text-[13.5px] text-slate-500 leading-relaxed">
-        Administrator account detected. Enter the 6-digit authenticator code.
+        No real authenticator is configured. Enter any 4 or more characters to continue this demo.
       </p>
 
       <div className="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-200 text-[12px] text-amber-800">
-        <strong>Simulated code:</strong>{' '}
-        <span style={{ fontFamily: "'IBM Plex Mono', monospace" }} className="font-bold">
-          784912
-        </span>
+        <strong>Demo only:</strong> this step does not verify a second factor.
       </div>
 
       <form onSubmit={onSubmit} className="mt-5 space-y-4">
         <div>
           <label className="block text-[12.5px] font-semibold text-slate-600 mb-1.5">
-            6-Digit Token
+            Demo verification input
           </label>
           <div className="relative">
             <KeyRound
@@ -579,8 +579,8 @@ function MfaPanel({
             />
             <input
               type="text"
-              maxLength={6}
-              placeholder="784912"
+              maxLength={16}
+              placeholder="Enter 4+ characters"
               value={mfaCode}
               onChange={(e) => setMfaCode(e.target.value)}
               className="w-full border border-slate-200 pl-9 pr-3 py-2.5 text-[15px] font-mono tracking-[0.25em] text-center text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 bg-slate-50/50 rounded-xl"
@@ -606,7 +606,7 @@ function MfaPanel({
             type="submit"
             className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[13px] rounded-xl transition-colors cursor-pointer"
           >
-            Confirm Token
+            Continue
           </button>
         </div>
       </form>
@@ -645,11 +645,11 @@ function ForgotPanel({
         Reset your password
       </h2>
       <p className="mt-2 text-[13.5px] text-slate-500 leading-relaxed">
-        Enter your registered institutional email to receive a recovery token.
+        Password recovery is not configured in this browser demo; no email or recovery token will be sent.
       </p>
 
       {resetMessage ? (
-        <div className="mt-5 p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-[13px] text-emerald-800 text-center space-y-3">
+        <div className="mt-5 p-4 bg-amber-50 border border-amber-200 rounded-xl text-[13px] text-amber-900 text-center space-y-3">
           <p>{resetMessage}</p>
           <button
             type="button"

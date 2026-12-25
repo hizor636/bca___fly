@@ -60,7 +60,7 @@ export const INITIAL_FACULTY: FacultyMember[] = [
     email: 'sarah.jenkins@bcafly.edu',
     phone: '+1 (555) 234-5678',
     office: 'Block B, Room 402',
-    assignedStudentsCount: 5,
+    assignedStudentsCount: 42,
     specialization: 'Web Architecture & Cloud Systems',
     courses: ['BCA-501 Web Application Architecture', 'BCA-502 Cloud & Distributed Systems']
   },
@@ -72,7 +72,7 @@ export const INITIAL_FACULTY: FacultyMember[] = [
     email: 'rajesh.kumar@bcafly.edu',
     phone: '+1 (555) 234-8765',
     office: 'Block B, Room 405',
-    assignedStudentsCount: 5,
+    assignedStudentsCount: 42,
     specialization: 'Artificial Intelligence & Information Security',
     courses: ['BCA-503 Artificial Intelligence & ML', 'BCA-504 Information Security & Cryptography']
   }
@@ -152,7 +152,7 @@ export const INITIAL_COUNSELORS: User[] = [
 ];
 
 // 10 Students divided into 2 groups (Group A under Dr. Sarah Jenkins, Group B under Prof. Rajesh Kumar)
-export const INITIAL_STUDENTS: Student[] = [
+const SEED_STUDENTS: Student[] = [
   // GROUP A (Mentored by Dr. Sarah Jenkins)
   {
     id: 'student-1',
@@ -438,6 +438,50 @@ export const INITIAL_STUDENTS: Student[] = [
   }
 ];
 
+const GENERATED_MENTEES: Student[] = Array.from({ length: 74 }, (_, index) => {
+  const isGroupA = index < 37;
+  const facultyId = isGroupA ? 'faculty-1' : 'faculty-2';
+  const facultyName = isGroupA ? 'Dr. Sarah Jenkins' : 'Prof. Rajesh Kumar';
+  const section = isGroupA ? 'A' : 'B';
+  const studentNumber = index + 11;
+  const groupPosition = (index % 37) + 6;
+  const template = SEED_STUDENTS[isGroupA ? 0 : 5];
+  const cycle = groupPosition % 10;
+  const requestedRate = cycle === 0 ? 64 : cycle <= 2 ? 72 + (groupPosition % 6) : 82 + (groupPosition % 14);
+  const totalClassesHeld = 40;
+  const totalClassesAttended = Math.round((requestedRate / 100) * totalClassesHeld);
+  const attendanceRate = Math.round((totalClassesAttended / totalClassesHeld) * 1000) / 10;
+  const studentId = `BCA-2026-${String(studentNumber).padStart(3, '0')}`;
+  const fakeNumber = String(studentNumber).padStart(4, '0');
+
+  return {
+    ...template,
+    id: `student-${studentNumber}`,
+    studentId,
+    name: `Demo Mentee ${section}-${String(groupPosition).padStart(2, '0')}`,
+    initials: `${section}${String(groupPosition).padStart(2, '0')}`,
+    avatarText: `${section}${String(groupPosition).padStart(2, '0')}`,
+    section,
+    email: `demo-mentee-${studentNumber}@student.bcafly.edu`,
+    phone: `+1 (555) 010-${fakeNumber}`,
+    parentPhone: `+1 (555) 011-${fakeNumber}`,
+    attendanceRate,
+    mentoringStatus: attendanceRate < 75 ? 'Academic Concern' : attendanceRate < 80 ? 'Mentoring' : 'Regular',
+    assignedFaculty: facultyName,
+    assignedFacultyId: facultyId,
+    totalClassesHeld,
+    totalClassesAttended,
+    condonationEligible: attendanceRate >= 75,
+    condonationStatus: attendanceRate >= 75 ? 'Approved' : 'Pending',
+    mentoringNotes: [],
+    subjectGrades: [],
+    weeklyAttendance: [...template.weeklyAttendance],
+    sgpaHistory: template.sgpaHistory ? [...template.sgpaHistory] : undefined,
+  };
+});
+
+export const INITIAL_STUDENTS: Student[] = [...SEED_STUDENTS, ...GENERATED_MENTEES];
+
 export const INITIAL_ASSIGNMENTS: StudentAssignment[] = [
   { id: 'as-1', studentId: 'student-1', facultyId: 'faculty-1', semesterId: 'sem-5', reason: 'mentor', startDate: '2026-08-01' },
   { id: 'as-2', studentId: 'student-2', facultyId: 'faculty-1', semesterId: 'sem-5', reason: 'mentor', startDate: '2026-08-01' },
@@ -448,7 +492,15 @@ export const INITIAL_ASSIGNMENTS: StudentAssignment[] = [
   { id: 'as-7', studentId: 'student-7', facultyId: 'faculty-2', semesterId: 'sem-5', reason: 'mentor', startDate: '2026-08-01' },
   { id: 'as-8', studentId: 'student-8', facultyId: 'faculty-2', semesterId: 'sem-5', reason: 'mentor', startDate: '2026-08-01' },
   { id: 'as-9', studentId: 'student-9', facultyId: 'faculty-2', semesterId: 'sem-5', reason: 'mentor', startDate: '2026-08-01' },
-  { id: 'as-10', studentId: 'student-10', facultyId: 'faculty-2', semesterId: 'sem-5', reason: 'mentor', startDate: '2026-08-01' }
+  { id: 'as-10', studentId: 'student-10', facultyId: 'faculty-2', semesterId: 'sem-5', reason: 'mentor', startDate: '2026-08-01' },
+  ...GENERATED_MENTEES.map((student) => ({
+    id: `as-${student.id}`,
+    studentId: student.id,
+    facultyId: student.assignedFacultyId!,
+    semesterId: 'sem-5',
+    reason: 'mentor' as const,
+    startDate: '2026-08-01',
+  }))
 ];
 
 export const INITIAL_WORKING_DAYS: WorkingDay[] = [

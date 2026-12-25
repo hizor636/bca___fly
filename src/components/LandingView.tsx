@@ -122,15 +122,13 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-bold text-slate-900 leading-[1.1] tracking-tight font-serif">
                 Unified Academic Workflows.
                 <span className="block text-slate-500 font-sans font-normal mt-2 text-3xl sm:text-4xl lg:text-[44px]">
-                  Confidential Student Care.
+                  Timely Student Support.
                 </span>
               </h1>
 
               {/* Product Subtitle */}
               <p className="mt-6 text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl font-normal">
-                BcaFly is the enterprise academic management architecture engineered for Computer Applications faculties.
-                Seamlessly bridges assigned mentee tracking, real-time working-day roll-call, continuous internal evaluation,
-                and zero-knowledge psychological counseling referrals.
+                BcaFly is a prototype for Computer Applications departments, focused on assigned mentee tracking, working-day roll-call, attendance risk, and counseling referral workflows.
               </p>
 
               {/* Action Buttons */}
@@ -165,15 +163,15 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <div className="mt-10 pt-6 border-t border-slate-200/80 flex flex-wrap items-center gap-6 text-xs text-slate-500">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-slate-800" />
-                  <span>Role-Scoped Data Scopes</span>
+                  <span>Demo role views</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 text-slate-800" />
-                  <span>Encrypted Counseling Vault</span>
+                  <span>Counseling workflow prototype</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-slate-800" />
-                  <span>Tamper-Evident Audit Ledger</span>
+                  <span>Sample audit log</span>
                 </div>
               </div>
             </div>
@@ -360,10 +358,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
               Enterprise Governance
             </span>
             <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight font-serif">
-              Built for Institutional Scale &amp; Strict Compliance
+              Explore Academic Workflows with a Browser Prototype
             </h2>
             <p className="mt-3 text-slate-600 text-sm sm:text-base leading-relaxed">
-              Every feature aligns with university accreditation parameters (NAAC Criterion 2, NBA guidelines) and privacy standards.
+              This prototype uses fictional records and client-side role checks. It is not accredited, production-secure, or approved for real student data.
             </p>
           </div>
 
@@ -608,26 +606,26 @@ export const LandingView: React.FC<LandingViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 space-y-5">
               <span className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                Pillar 4 • Security Architecture
+                Prototype scope
               </span>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight font-serif text-white">
-                Tamper-Evident Institutional Audit Ledger &amp; Privacy Isolation
+                Production security still requires a backend
               </h2>
               <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-                Every sensitive state transition is captured in an append-only audit trail with actor ID, user role, exact timestamp, and network IP.
+                This checkout is a browser demo with fictional records. Role and roster checks are client-side, counseling data is not isolated, and audit events are not tamper-proof.
               </p>
               <div className="space-y-3 text-xs sm:text-sm text-slate-300">
                 <div className="flex items-center gap-3">
                   <ShieldCheck className="w-5 h-5 text-white flex-shrink-0" />
-                  <span>Zero unauthorized data crossover between faculty cohorts</span>
+                  <span>Faculty views demonstrate assigned-cohort filtering</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Lock className="w-5 h-5 text-white flex-shrink-0" />
-                  <span>Clinical counseling notes completely air-gapped from academic transcripts</span>
+                  <span>Counseling privacy boundaries are not implemented in this frontend</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Clock className="w-5 h-5 text-white flex-shrink-0" />
-                  <span>Immutable audit records for logins, mark changes, and attendance corrections</span>
+                  <span>Sample audit events are not cryptographically protected</span>
                 </div>
               </div>
             </div>
@@ -635,9 +633,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <div className="lg:col-span-6 bg-slate-800 p-6 rounded-3xl border border-slate-700">
               <div className="flex items-center justify-between pb-3 border-b border-slate-700 text-xs">
                 <span className="font-bold text-white uppercase tracking-wider text-[10px]">
-                  Institutional Audit Ledger Sample
+                  Demo audit log sample
                 </span>
-                <span className="text-[10px] font-mono text-emerald-400">Append-Only Verified</span>
+                <span className="text-[10px] font-mono text-amber-300">Example data</span>
               </div>
               <div className="space-y-2 mt-4 text-[11px] font-mono text-slate-300">
                 <div className="p-2.5 bg-slate-900/90 rounded-xl border border-slate-700/80 flex items-center justify-between">
@@ -650,14 +648,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <div className="p-2.5 bg-slate-900/90 rounded-xl border border-slate-700/80 flex items-center justify-between">
                   <div>
                     <span className="text-blue-400 font-bold">attendance.session.finalized</span>
-                    <span className="text-slate-400 block text-[10px]">Class: BCA-501 • 38 Present, 4 Absent • SMS Dispatched</span>
+                    <span className="text-slate-400 block text-[10px]">Class: BCA-501 • 38 Present, 4 Absent • No SMS sent</span>
                   </div>
                   <span className="text-slate-500 text-[10px]">2026-09-04 10:45</span>
                 </div>
                 <div className="p-2.5 bg-slate-900/90 rounded-xl border border-slate-700/80 flex items-center justify-between">
                   <div>
                     <span className="text-purple-400 font-bold">counseling.referral.created</span>
-                    <span className="text-slate-400 block text-[10px]">Encrypted Transfer to Student Well-being Center</span>
+                    <span className="text-slate-400 block text-[10px]">Example referral event</span>
                   </div>
                   <span className="text-slate-500 text-[10px]">2026-09-04 11:20</span>
                 </div>
@@ -694,19 +692,19 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <div className="border-b border-slate-100 pb-5">
                 <h3 className="font-bold text-slate-900 text-lg mb-2">Our Vision</h3>
                 <p className="text-slate-600 text-sm leading-relaxed">
-                  To eliminate administrative friction for university faculty while creating a compassionate, privacy-first safety net for every student.
+                  To reduce administrative friction for university faculty and make timely student support easier to coordinate.
                 </p>
               </div>
               <div className="border-b border-slate-100 pb-5">
                 <h3 className="font-bold text-slate-900 text-lg mb-2">Architectural Principles</h3>
                 <p className="text-slate-600 text-sm leading-relaxed">
-                  Zero data exposure without authenticated role resolution, deterministic 75% attendance threshold rules, and zero-knowledge psychological confidentiality.
+                  Prototype role views and deterministic attendance calculations; production use requires server-side authorization and privacy controls.
                 </p>
               </div>
               <div>
                 <h3 className="font-bold text-slate-900 text-lg mb-2">Campus Governance Ready</h3>
                 <p className="text-slate-600 text-sm leading-relaxed">
-                  Built to scale from department pilots to 800+ user institutional deployments with zero loss of audit visibility.
+                  Performance, institutional scale, and reliable audit visibility have not been tested or implemented in this frontend prototype.
                 </p>
               </div>
             </div>
@@ -870,11 +868,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
               {[
                 {
                   q: 'How does BcaFly handle student privacy and the 75% attendance rule?',
-                  a: 'Attendance is calculated strictly against official institutional working days. When cumulative attendance falls below 75%, BcaFly triggers automated guardian SMS notifications and flags the student for mentor check-ins. Other students cannot view peer records.'
+                  a: 'The demo calculates attendance against its configured sample working days and flags records below 75%. It does not send guardian SMS, and client-side role views do not provide production privacy or access controls.'
                 },
                 {
                   q: 'Are counseling notes visible to faculty mentors?',
-                  a: 'No. Faculty mentors create referrals from the Faculty Workspace, while personal therapeutic notes remain protected. Faculty only receive sanitized non-clinical status markers (such as "Session Scheduled" or "Action Plan Recommended").'
+                  a: 'Counseling confidentiality boundaries are not implemented in this frontend demo. Do not enter real counseling notes or sensitive personal information.'
                 },
                 {
                   q: 'How do I test different roles in the interactive demo?',
@@ -882,7 +880,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 },
                 {
                   q: 'Can an unauthenticated visitor view real student records?',
-                  a: 'Never. In accordance with university academic privacy regulations, all live student profiles, attendance ledgers, marks, and audit records require an authenticated session with appropriate role clearance.'
+                  a: 'This checkout contains fictional sample records. Role gating is client-side and is not production access control; do not use real student records here.'
                 }
               ].map((faq, idx) => (
                 <div key={idx} className="bg-white rounded-2xl border border-slate-200/70 p-4 transition-colors">

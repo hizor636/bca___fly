@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useDemoStore } from '../context/DemoContext';
 import { Student, DepartmentNotice } from '../types';
 import { SixSemesterReportsModal } from './SixSemesterReportsModal';
@@ -48,12 +48,11 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
     currentUser,
     getScopedStudentsForActiveFaculty,
     workingDays,
-    attendanceSettings,
     counselingReferrals,
     addMentoringSession,
     createCounselingReferral,
-    markAndFinalizeAttendance,
-    smsMessages,
+    finalizeRollCall,
+    rollCallSessions,
     courses
   } = useDemoStore();
 
@@ -62,6 +61,10 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
   // Scoped students assigned strictly to activeFaculty (e.g. 42 for Dr. Sarah Jenkins)
   const scopedStudents = getScopedStudentsForActiveFaculty() || [];
   const assignedCount = scopedStudents.length;
+  const sectionOptions = [...new Set(scopedStudents.map((student) => student.section).filter((section): section is string => Boolean(section)))];
+  const [selectedSection, setSelectedSection] = useState(sectionOptions[0] || '');
+  const activeSection = sectionOptions.includes(selectedSection) ? selectedSection : sectionOptions[0] || '';
+  const sectionStudents = scopedStudents.filter((student) => student.section === activeSection);
 
   // Primary Active Tab: 'courses' (Course & Semester Management), 'students' (Assigned Students (42)) or 'workspace' (Smart Workspace)
   const [activeTab, setActiveTab] = useState<'courses' | 'students' | 'workspace'>('courses');
@@ -111,29 +114,39 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
     ? Math.round(scopedStudents.reduce((acc, curr) => acc + curr.attendanceRate, 0) / assignedCount)
     : 0;
   const atRiskCount = scopedStudents.filter((s) => s.attendanceRate < 75).length;
+  const nearThresholdCount = scopedStudents.filter((s) => s.attendanceRate >= 75 && s.attendanceRate < 80).length;
   const honorCount = scopedStudents.filter((s) => s.attendanceRate >= 90).length;
+  const attentionStudents = scopedStudents
+    .filter((student) => student.attendanceRate < 80)
+    .sort((left, right) => left.attendanceRate - right.attendanceRate);
 
   // --- TAB 2: SMART WORKSPACE STATE ---
-  const todayDateStr = '2026-09-04';
-  const todayCalendar = workingDays?.find((d) => d.date === todayDateStr) || {
-    date: todayDateStr,
-    isWorking: true,
-    dayName: 'Friday',
-    reason: 'Regular Academic Working Day',
-  };
-
-  const [selectedCourse, setSelectedCourse] = useState(courses[0]?.courseName || activeFaculty?.courses?.[0] || 'Core Course');
-  const [attendanceSheet, setAttendanceSheet] = useState<Record<string, 'present' | 'absent' | 'late'>>(() => {
-    const initial: Record<string, 'present' | 'absent' | 'late'> = {};
-    scopedStudents.forEach((st) => {
-      initial[st.id] = 'present';
-    });
-    return initial;
+  const orderedWorkingDays = [...workingDays].sort((left, right) => left.date.localeCompare(right.date));
+  const [selectedRollCallDate, setSelectedRollCallDate] = useState(() => {
+    const workingDates = orderedWorkingDays.filter((day) => day.isWorking);
+    return workingDates[workingDates.length - 1]?.date || orderedWorkingDays[orderedWorkingDays.length - 1]?.date || '';
   });
+  const todayCalendar = workingDays.find((day) => day.date === selectedRollCallDate);
+  const todayDateStr = selectedRollCallDate;
+  const existingRollCall = rollCallSessions.find(
+    (session) =>
+      session.facultyId === activeFaculty.id &&
+      session.section === activeSection &&
+      session.date === selectedRollCallDate,
+  );
+  const [attendanceSheet, setAttendanceSheet] = useState<Record<string, 'present' | 'absent' | 'late'>>({});
+  const [attendanceError, setAttendanceError] = useState('');
+
+  useEffect(() => {
+    const initial: Record<string, 'present' | 'absent' | 'late'> = {};
+    for (const student of sectionStudents) initial[student.id] = 'present';
+    for (const record of existingRollCall?.records || []) initial[record.studentId] = record.status;
+    setAttendanceSheet(initial);
+  }, [activeFaculty.id, activeSection, selectedRollCallDate, rollCallSessions]);
 
   const [finalizing, setFinalizing] = useState(false);
   const [finalizedSuccess, setFinalizedSuccess] = useState(false);
-  const [finalizedResultCount, setFinalizedResultCount] = useState({ absent: 0, smsDispatched: 0 });
+  const [finalizedResultCount, setFinalizedResultCount] = useState({ absent: 0 });
 
   // Tasks
   const [tasks, setTasks] = useState<QuickTask[]>([]);
@@ -143,42 +156,40 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
   };
 
   const handleStatusChange = (studentId: string, status: 'present' | 'absent' | 'late') => {
+    if (existingRollCall) return;
     setAttendanceSheet((prev) => ({ ...prev, [studentId]: status }));
   };
 
   const markAll = (status: 'present' | 'absent') => {
+    if (existingRollCall) return;
     const next: Record<string, 'present' | 'absent' | 'late'> = {};
-    scopedStudents.forEach((st) => {
+    sectionStudents.forEach((st) => {
       next[st.id] = status;
     });
     setAttendanceSheet(next);
   };
 
   const handleFinalizeAttendance = () => {
-    if (!todayCalendar.isWorking) {
-      alert('Attendance cannot be finalized on a designated non-working day or holiday.');
+    if (!todayCalendar?.isWorking || !activeSection) {
+      setAttendanceError('Choose a configured working day and section before finalizing.');
       return;
     }
 
     setFinalizing(true);
-    const records = Object.entries(attendanceSheet).map(([studentId, status]) => ({
-      studentId,
-      status,
+    const records = sectionStudents.map((student) => ({
+      studentId: student.id,
+      status: attendanceSheet[student.id] || 'present',
     }));
+    const result = finalizeRollCall(selectedRollCallDate, activeSection, records);
+    setFinalizing(false);
+    if (!result.success) {
+      setAttendanceError(result.message);
+      return;
+    }
 
-    const result = markAndFinalizeAttendance(
-      'cls-bca-301',
-      records
-    );
-
-    setTimeout(() => {
-      setFinalizing(false);
-      setFinalizedSuccess(true);
-      setFinalizedResultCount({
-        absent: records.filter((r) => r.status === 'absent').length,
-        smsDispatched: result?.smsCount || 0,
-      });
-    }, 400);
+    setAttendanceError('');
+    setFinalizedSuccess(true);
+    setFinalizedResultCount({ absent: records.filter((record) => record.status === 'absent').length });
   };
 
   const handleSaveMentoringRecord = () => {
@@ -252,7 +263,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
               </h1>
 
               <p className="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
-                Empowering your 1-on-1 mentoring, automated roll-call verification, and confidential counseling referrals for your assigned mentees.
+                Track your assigned mentees, record section roll-call, and spot attendance shortages before the semester ends.
               </p>
             </div>
 
@@ -265,7 +276,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                 <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
                   {assignedCount} Students
                 </div>
-                <span className="text-[11px] text-slate-500 font-medium">100% Scoped Access</span>
+                <span className="text-[11px] text-slate-500 font-medium">Assigned cohort</span>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-center sm:text-left">
@@ -275,22 +286,65 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                 <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
                   {avgAttendance}%
                 </div>
-                <span className="text-[11px] text-rose-600 font-semibold">{atRiskCount} &lt;75% deficit</span>
+                <span className="text-[11px] text-rose-600 font-semibold">
+                  {atRiskCount} below 75% · {nearThresholdCount} near threshold
+                </span>
               </div>
 
               <div className="col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-center sm:text-left">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Today's Roll-Call
+                  Roll-Call Date
                 </span>
                 <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 flex items-center justify-center sm:justify-start gap-1.5">
-                  <span className={`w-2.5 h-2.5 rounded-full ${todayCalendar.isWorking ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                  <span>{todayCalendar.isWorking ? 'Working Day' : 'Holiday'}</span>
+                  <span className={`w-2.5 h-2.5 rounded-full ${todayCalendar?.isWorking ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                  <span>{todayCalendar?.isWorking ? 'Working Day' : 'Not a working day'}</span>
                 </div>
-                <span className="text-[11px] text-slate-500 font-medium">Cutoff: {attendanceSettings.dailyCutoffTime}</span>
+                <span className="text-[11px] text-slate-500 font-medium">{selectedRollCallDate || 'No date configured'}</span>
               </div>
             </div>
           </div>
         </div>
+
+        {attentionStudents.length > 0 && (
+          <section aria-labelledby="attendance-attention-title" className="rounded-3xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h2 id="attendance-attention-title" className="text-sm font-bold text-slate-900">Attendance attention</h2>
+                <p className="mt-1 text-xs text-slate-500">Red: below 75%. Amber: 75–79.9%, approaching the minimum.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('students')}
+                className="self-start rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:self-auto"
+              >
+                Review all {attentionStudents.length}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {attentionStudents.slice(0, 4).map((student) => {
+                const isShortage = student.attendanceRate < 75;
+                return (
+                  <button
+                    key={student.id}
+                    type="button"
+                    onClick={() => onSelectStudent(student)}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 px-3 py-2.5 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold text-slate-900">{student.name}</span>
+                      <span className="block text-[10px] text-slate-500">Section {student.section || '—'}</span>
+                    </span>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${
+                      isShortage ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'
+                    }`}>
+                      {student.attendanceRate}% · {isShortage ? 'Shortage' : 'Watch'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* 2. PRIMARY DASHBOARD TABS: "Courses & Classes (Sem 1-6)", "Assigned Students (42)" & "Smart Workspace" */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
@@ -529,6 +583,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                       ) : (
                         filteredStudents.map((st) => {
                           const isShortage = st.attendanceRate < 75;
+                          const isNearThreshold = st.attendanceRate >= 75 && st.attendanceRate < 80;
                           const hasCounselingReferral = counselingReferrals.some((r) => r.studentId === st.id);
 
                           return (
@@ -561,21 +616,25 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                                   <div className="flex items-center justify-between">
                                     <span
                                       className={`font-bold text-xs ${
-                                        isShortage ? 'text-rose-600' : st.attendanceRate >= 90 ? 'text-emerald-700' : 'text-slate-900'
+                                        isShortage ? 'text-rose-600' : isNearThreshold ? 'text-amber-700' : st.attendanceRate >= 90 ? 'text-emerald-700' : 'text-slate-900'
                                       }`}
                                     >
                                       {st.attendanceRate}%
                                     </span>
-                                    {isShortage && (
-                                      <span className="text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-full border border-rose-200">
-                                        Shortage
+                                    {(isShortage || isNearThreshold) && (
+                                      <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${
+                                        isShortage
+                                          ? 'text-rose-600 bg-rose-50 border-rose-200'
+                                          : 'text-amber-700 bg-amber-50 border-amber-200'
+                                      }`}>
+                                        {isShortage ? 'Shortage' : 'Watch'}
                                       </span>
                                     )}
                                   </div>
                                   <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                                     <div
                                       className={`h-full rounded-full ${
-                                        isShortage ? 'bg-rose-500' : st.attendanceRate >= 90 ? 'bg-emerald-500' : 'bg-slate-800'
+                                        isShortage ? 'bg-rose-500' : isNearThreshold ? 'bg-amber-500' : st.attendanceRate >= 90 ? 'bg-emerald-500' : 'bg-slate-800'
                                       }`}
                                       style={{ width: `${st.attendanceRate}%` }}
                                     />
@@ -607,6 +666,8 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                                         ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                                         : isShortage || st.mentoringStatus === 'Academic Concern'
                                         ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                                        : isNearThreshold
+                                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                         : 'bg-slate-100 text-slate-700'
                                     }`}
                                   >
@@ -638,7 +699,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                                 <button
                                   onClick={() => setReferralTargetStudent(st)}
                                   className="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 font-semibold text-[11px] transition-colors cursor-pointer"
-                                  title="Confidential referral to counselor"
+                                  title="Record a demo referral (not confidential)"
                                 >
                                   Refer
                                 </button>
@@ -668,6 +729,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                 ) : (
                   filteredStudents.map((st) => {
                     const isShortage = st.attendanceRate < 75;
+                    const isNearThreshold = st.attendanceRate >= 75 && st.attendanceRate < 80;
                     return (
                       <div
                         key={st.id}
@@ -693,17 +755,19 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               isShortage
                                 ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : isNearThreshold
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             }`}
                           >
-                            Sem {st.semester}
+                            {isShortage ? 'Shortage' : isNearThreshold ? 'Watch' : `Sem ${st.semester}`}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-100">
                           <div>
                             <span className="text-slate-400 block text-[10px]">Attendance</span>
-                            <span className={`font-bold ${isShortage ? 'text-rose-600' : 'text-slate-900'}`}>
+                            <span className={`font-bold ${isShortage ? 'text-rose-600' : isNearThreshold ? 'text-amber-700' : 'text-slate-900'}`}>
                               {st.attendanceRate}%
                             </span>
                           </div>
@@ -760,42 +824,62 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Daily Attendance Roll-Call
+                      Section Roll-Call
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      todayCalendar.isWorking ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                      todayCalendar?.isWorking ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                     }`}>
-                      {todayCalendar.isWorking ? 'Working Day Confirmed' : 'Holiday - Roll-Call Inactive'}
+                      {todayCalendar?.isWorking ? 'Working Day Confirmed' : 'Not a Working Day'}
                     </span>
                   </div>
                   <h3 className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
-                    Live Mentee Class Roll-Call &amp; SMS Dispatch
+                    {activeSection ? `Section ${activeSection} Attendance` : 'Attendance Roll-Call'}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Finalizing attendance automatically validates calendar rules and dispatches instant simulated SMS to absent students and parents.
+                    Mark each assigned mentee once. Finalization is allowed only on a working date in the configured calendar.
                   </p>
                 </div>
 
-                {/* Course Selection */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">Course:</span>
-                  <select
-                    value={selectedCourse}
-                    onChange={(e) => setSelectedCourse(e.target.value)}
-                    className="px-3.5 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-semibold text-slate-900 focus:outline-none cursor-pointer"
-                  >
-                    {courses.length > 0 ? (
-                      courses.map((c) => (
-                        <option key={c.id || c.courseCode} value={c.courseName}>
-                          {c.courseCode}: {c.courseName} (Sem {c.semester})
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="flex flex-col gap-1 text-[10px] font-semibold text-slate-500">
+                    Section
+                    <select
+                      value={activeSection}
+                      onChange={(event) => setSelectedSection(event.target.value)}
+                      disabled={sectionOptions.length === 0}
+                      className="min-w-24 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                    >
+                      {sectionOptions.map((section) => <option key={section} value={section}>Section {section}</option>)}
+                      {sectionOptions.length === 0 && <option value="">No assigned section</option>}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-[10px] font-semibold text-slate-500">
+                    Institutional calendar date
+                    <select
+                      value={selectedRollCallDate}
+                      onChange={(event) => setSelectedRollCallDate(event.target.value)}
+                      disabled={orderedWorkingDays.length === 0}
+                      className="min-w-48 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                    >
+                      {orderedWorkingDays.map((day) => (
+                        <option key={day.id} value={day.date}>
+                          {day.date} · {day.isWorking ? 'Working day' : 'Holiday'}
                         </option>
-                      ))
-                    ) : (
-                      <option value="Core Course">No courses configured yet</option>
-                    )}
-                  </select>
+                      ))}
+                      {orderedWorkingDays.length === 0 && <option value="">No calendar dates configured</option>}
+                    </select>
+                  </label>
                 </div>
               </div>
+
+              <p className="text-[11px] text-slate-500">
+                Demo workspace: attendance changes are stored in this browser only. Present and late count as attended.
+              </p>
+              {attendanceError && (
+                <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                  {attendanceError}
+                </p>
+              )}
 
               {/* Status Tally Bar */}
               <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200/70">
@@ -820,23 +904,25 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => markAll('present')}
+                    disabled={Boolean(existingRollCall) || sectionStudents.length === 0}
                     className="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 rounded-full transition-colors cursor-pointer"
                   >
                     Mark All Present
                   </button>
                   <button
                     onClick={() => markAll('absent')}
+                    disabled={Boolean(existingRollCall) || sectionStudents.length === 0}
                     className="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 rounded-full transition-colors cursor-pointer"
                   >
                     Mark All Absent
                   </button>
                   <button
-                    disabled={finalizing || !todayCalendar.isWorking}
+                    disabled={finalizing || !todayCalendar?.isWorking || Boolean(existingRollCall) || sectionStudents.length === 0}
                     onClick={handleFinalizeAttendance}
                     className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold rounded-full transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{finalizing ? 'Finalizing...' : 'Finalize & Dispatch SMS'}</span>
+                    <span>{existingRollCall ? 'Finalized' : finalizing ? 'Finalizing...' : 'Finalize roll-call'}</span>
                   </button>
                 </div>
               </div>
@@ -846,22 +932,24 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="sticky top-0 bg-slate-100 z-10">
                     <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px]">
-                      <th className="py-2.5 pl-4">Student</th>
-                      <th className="py-2.5">Roll ID</th>
-                      <th className="py-2.5">Attendance Health</th>
-                      <th className="py-2.5 pr-4 text-right">Status Action</th>
+                      <th scope="col" className="py-2.5 pl-4">Student</th>
+                      <th scope="col" className="py-2.5">Roll ID</th>
+                      <th scope="col" className="py-2.5">Attendance Health</th>
+                      <th scope="col" className="py-2.5 pr-4 text-right">Status Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
-                    {scopedStudents.length === 0 ? (
+                    {sectionStudents.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="py-8 text-center text-slate-400 font-medium text-xs">
-                          No records yet. Enrolled students will appear here.
+                          No assigned mentees are available in this section.
                         </td>
                       </tr>
                     ) : (
-                      scopedStudents.map((st) => {
+                      sectionStudents.map((st) => {
                         const currentStatus = attendanceSheet[st.id] || 'present';
+                        const isShortage = st.attendanceRate < 75;
+                        const isNearThreshold = st.attendanceRate >= 75 && st.attendanceRate < 80;
                         return (
                           <tr key={st.id} className="hover:bg-slate-50/70">
                             <td className="py-2.5 pl-4">
@@ -869,13 +957,19 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                             </td>
                             <td className="py-2.5 font-mono text-slate-500">{st.studentId}</td>
                             <td className="py-2.5">
-                              <span className={`font-semibold ${st.attendanceRate < 75 ? 'text-rose-600' : 'text-slate-700'}`}>
-                                {st.attendanceRate}% cumulative
+                              <span className={`font-semibold ${
+                                isShortage ? 'text-rose-700' : isNearThreshold ? 'text-amber-700' : 'text-slate-700'
+                              }`}>
+                                {st.attendanceRate}% · {isShortage ? 'Shortage' : isNearThreshold ? 'Watch' : 'On track'}
                               </span>
                             </td>
                             <td className="py-2.5 pr-4 text-right">
                               <div className="inline-flex rounded-full bg-slate-100 p-0.5">
                                 <button
+                                  type="button"
+                                  aria-label={`Mark ${st.name} present`}
+                                  aria-pressed={currentStatus === 'present'}
+                                  disabled={Boolean(existingRollCall)}
                                   onClick={() => handleStatusChange(st.id, 'present')}
                                   className={`px-2.5 py-0.5 rounded-full font-semibold text-[11px] transition-colors cursor-pointer ${
                                     currentStatus === 'present'
@@ -886,6 +980,10 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                                   P
                                 </button>
                                 <button
+                                  type="button"
+                                  aria-label={`Mark ${st.name} absent`}
+                                  aria-pressed={currentStatus === 'absent'}
+                                  disabled={Boolean(existingRollCall)}
                                   onClick={() => handleStatusChange(st.id, 'absent')}
                                   className={`px-2.5 py-0.5 rounded-full font-semibold text-[11px] transition-colors cursor-pointer ${
                                     currentStatus === 'absent'
@@ -896,6 +994,10 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                                   A
                                 </button>
                                 <button
+                                  type="button"
+                                  aria-label={`Mark ${st.name} late`}
+                                  aria-pressed={currentStatus === 'late'}
+                                  disabled={Boolean(existingRollCall)}
                                   onClick={() => handleStatusChange(st.id, 'late')}
                                   className={`px-2.5 py-0.5 rounded-full font-semibold text-[11px] transition-colors cursor-pointer ${
                                     currentStatus === 'late'
@@ -1118,7 +1220,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
           </div>
         )}
 
-        {/* 8. MODAL: CONFIDENTIAL COUNSELOR REFERRAL */}
+        {/* 8. MODAL: DEMO COUNSELOR REFERRAL */}
         {referralTargetStudent && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in">
             <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -1126,7 +1228,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                 <div className="flex items-center gap-2">
                   <HeartHandshake className="w-5 h-5 text-purple-700" />
                   <div>
-                    <h3 className="font-bold text-slate-900 text-base">Confidential Counseling Referral</h3>
+                    <h3 className="font-bold text-slate-900 text-base">Demo Counseling Referral</h3>
                     <span className="text-xs text-slate-500">
                       Referred Student: {referralTargetStudent.name} ({referralTargetStudent.studentId})
                     </span>
@@ -1143,9 +1245,9 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
               {referralSuccessMsg ? (
                 <div className="py-6 text-center space-y-2">
                   <CheckCircle className="w-10 h-10 text-emerald-600 mx-auto" />
-                  <h4 className="font-bold text-slate-900 text-sm">Referral Dispatched to Counselor</h4>
+                  <h4 className="font-bold text-slate-900 text-sm">Demo referral recorded</h4>
                   <p className="text-xs text-slate-500">
-                    The assigned counselor has received the case file. Clinical notes will remain strictly confidential.
+                    The referral was recorded in the prototype only. It was not sent to a counselor, and confidentiality controls are not implemented.
                   </p>
                 </div>
               ) : (
@@ -1200,7 +1302,7 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
                       onClick={handleCreateReferral}
                       className="px-5 py-2 rounded-full text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white cursor-pointer shadow-xs"
                     >
-                      Submit Confidential Referral
+                      Record Demo Referral
                     </button>
                   </div>
                 </>
@@ -1209,33 +1311,38 @@ export const FacultyDashboardView: React.FC<FacultyDashboardViewProps> = ({
           </div>
         )}
 
-        {/* 9. MODAL: FINALIZED ATTENDANCE & SMS DISPATCH CONFIRMATION */}
+        {/* 9. MODAL: LOCAL DEMO ROLL-CALL CONFIRMATION */}
         {finalizedSuccess && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in" role="presentation">
+            <div
+              className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="roll-call-confirmation-title"
+            >
               <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-200">
                 <CheckCircle className="w-6 h-6" />
               </div>
 
               <div>
-                <h3 className="font-bold text-slate-900 text-lg">Attendance Finalized &amp; Logged</h3>
+                <h3 id="roll-call-confirmation-title" className="font-bold text-slate-900 text-lg">Roll-call finalized</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  SHA-256 tamper-evident record committed to the institutional audit trail for {selectedCourse.split(':')[0]}.
+                  Saved in this browser as demo data. No SMS or external notifications were sent.
                 </p>
               </div>
 
               <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70 text-xs text-slate-700 space-y-1.5 text-left">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Course:</span>
-                  <span className="font-semibold">{selectedCourse}</span>
+                  <span className="text-slate-400">Section:</span>
+                  <span className="font-semibold">{activeSection}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Date:</span>
+                  <span className="font-semibold">{selectedRollCallDate}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Total Absent:</span>
-                  <span className="font-bold text-rose-600">{finalizedResultCount.absent} Students</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Simulated SMS Dispatched:</span>
-                  <span className="font-bold text-emerald-700">{finalizedResultCount.smsDispatched} Messages</span>
+                  <span className="font-bold text-rose-600">{finalizedResultCount.absent} students</span>
                 </div>
               </div>
 

@@ -668,9 +668,9 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                   <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
                     <Lock className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
                     <div>
-                      <strong className="block font-semibold">Counselor Privacy Protected</strong>
+                      <strong className="block font-semibold">Counseling privacy is not implemented</strong>
                       <span>
-                        Clinical session observations and psychotherapeutic notes entered by the counseling cell are confidential and withheld from faculty records. The mentor is notified of progression status only.
+                        This prototype does not separate counseling notes from other frontend records. Do not enter clinical notes or sensitive personal information.
                       </span>
                     </div>
                   </div>
@@ -680,7 +680,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                   <div>
                     <h4 className="font-semibold text-slate-900 text-sm">Refer Student to Counseling Cell</h4>
                     <p className="text-xs text-slate-500">
-                      If {student.name} is experiencing severe academic stress, chronic absenteeism, or personal challenges, submit a confidential referral to the institutional counseling cell.
+                      Record a demo referral for {student.name}. This prototype does not provide a confidential channel or notify a counseling cell.
                     </p>
                   </div>
 

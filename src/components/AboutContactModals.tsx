@@ -46,19 +46,19 @@ export const AboutContactModals: React.FC<AboutContactModalsProps> = ({ type, on
             </div>
             <div className="text-xs sm:text-sm text-slate-600 space-y-3 leading-relaxed">
               <p>
-                <strong className="text-slate-900 font-semibold">BcaFly</strong> is designed specifically for Computer Applications faculty to streamline student mentorship, attendance recording, continuous internal evaluation, and institutional compliance.
+                <strong className="text-slate-900 font-semibold">BcaFly</strong> is a browser prototype for exploring student mentorship, attendance recording, and continuous internal evaluation workflows.
               </p>
               <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-100 space-y-2">
                 <div className="flex items-center gap-2 text-slate-900 font-semibold text-xs">
                   <ShieldCheck className="w-4 h-4 text-slate-900" />
-                  <span>Institutional Compliance Ready</span>
+                  <span>Prototype governance concepts</span>
                 </div>
                 <p className="text-xs text-slate-500">
-                  Fully aligned with university accreditation criteria (NBA, NAAC, UGC) and semester grading guidelines.
+                  This browser prototype is not certified or validated against university accreditation requirements.
                 </p>
               </div>
               <p className="text-xs text-slate-400">
-                Built with precision typography, privacy-first data handling, and direct role-based academic workflows.
+                Includes sample role-based workflows. Client-side role checks do not provide production access control.
               </p>
             </div>
           </div>
@@ -123,13 +123,13 @@ export const AboutContactModals: React.FC<AboutContactModalsProps> = ({ type, on
             </h3>
             <div className="text-xs text-slate-600 space-y-2.5 max-h-60 overflow-y-auto pr-2">
               <p>
-                Student educational records, including internal exam marks, attendance ledgers, and faculty mentoring logs, are protected under institution privacy policies and applicable educational confidentiality laws.
+                This browser prototype uses fictional sample records. It does not provide production-grade protection for student educational records.
               </p>
               <p>
-                Faculty members may only access information for students specifically assigned to their mentorship cohorts or enrolled courses. Unauthorized dissemination of internal grades is strictly prohibited.
+                Faculty views demonstrate cohort filtering, but these client-side checks are not a security boundary and are not enforced by a server in this checkout.
               </p>
               <p>
-                All data transmission between the client browser and BcaFly is encrypted and audit logged for compliance inspection.
+                Attendance and calendar demo data are stored in browser local storage. Do not enter real student information; encrypted storage, secure transmission controls, and a production audit system are not implemented here.
               </p>
             </div>
             <button
