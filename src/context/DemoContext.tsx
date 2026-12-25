@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   UserRole,
   User,
@@ -68,7 +68,13 @@ import {
   INITIAL_COURSE_ATTENDANCE
 } from '../data/mockStore';
 import { api } from '../services/api';
-import { canCreateCounselingReferral, findStudentForLogin, getFacultyScopedStudents } from '../lib/demoAccess';
+import { canCreateCounselingReferral, getFacultyScopedStudents } from '../lib/demoAccess';
+import { authenticateDemoAccount, DemoLoginAccount } from '../lib/demoAuth';
+import {
+  calculateAttendanceSummary,
+  FinalizedRollCall,
+  finalizeRollCall as finalizeRollCallRecord,
+} from '../lib/phase1Attendance';
 
 export const DEFAULT_ROOT_ADMIN: User = INITIAL_ADMINS[0] || {
   id: 'admin-1',
@@ -206,6 +212,7 @@ interface DemoContextType {
   facultyCourseAssignments: FacultyCourseAssignment[];
   studentCourseEnrollments: StudentCourseEnrollment[];
   assignments: StudentAssignment[];
+  rollCallSessions: FinalizedRollCall[];
   courseMarks: CourseMarks[];
   courseAttendance: CourseAttendanceRecord[];
   auditLogs: AuditLog[];
@@ -307,10 +314,11 @@ interface DemoContextType {
     finalize?: boolean
   ) => Promise<{ success: boolean; message: string }>;
 
-  markAndFinalizeAttendance: (
-    classId: string,
+  finalizeRollCall: (
+    date: string,
+    section: string,
     records: { studentId: string; status: 'present' | 'absent' | 'late' }[]
-  ) => { success: boolean; smsCount: number; message: string };
+  ) => { success: boolean; message: string };
 
   saveCourseMarks: (
     courseId: string,
@@ -324,7 +332,7 @@ interface DemoContextType {
   addCounselingNote: (referralId: string, noteText: string, treatmentPlan: string, updatedMentorStatus?: CounselingReferral['mentorVisibleStatus']) => void;
 
   updateAttendanceSettings: (settings: Partial<AttendanceSettings>) => void;
-  toggleWorkingDay: (dateStr: string) => void;
+  setWorkingDay: (dateStr: string, isWorking: boolean) => boolean;
   updateCondonationStatus: (studentId: string, status: 'Pending' | 'Approved' | 'Debarred') => void;
   updateSmsTemplate: (id: string, body: string) => void;
   updateSmsSettings: (settings: Partial<SmsSettings>) => void;
@@ -398,10 +406,65 @@ export const INITIAL_ASSESSMENT_SCHEMES: AssessmentScheme[] = [
 
 const DemoContext = createContext<DemoContextType | null>(null);
 
+const DEMO_ROLL_CALL_STORAGE_KEY = 'bcafly_demo_roll_calls_v1';
+const DEMO_WORKING_DAYS_STORAGE_KEY = 'bcafly_demo_working_days_v1';
+
+function readDemoRollCalls(): FinalizedRollCall[] {
+  try {
+    const stored = localStorage.getItem(DEMO_ROLL_CALL_STORAGE_KEY);
+    if (!stored) return [];
+    const parsed: unknown = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is FinalizedRollCall => {
+      if (typeof item !== 'object' || item === null) return false;
+      const session = item as Record<string, unknown>;
+      return (
+        typeof session.id === 'string' &&
+        typeof session.facultyId === 'string' &&
+        typeof session.section === 'string' &&
+        typeof session.date === 'string' &&
+        typeof session.finalizedAt === 'string' &&
+        Array.isArray(session.records) &&
+        session.records.every((record) =>
+          typeof record === 'object' &&
+          record !== null &&
+          typeof (record as Record<string, unknown>).studentId === 'string' &&
+          ['present', 'absent', 'late'].includes(String((record as Record<string, unknown>).status)),
+        )
+      );
+    });
+  } catch (error) {
+    console.error('Could not read the local demo roll-call history.', error);
+    return [];
+  }
+}
+
+function readDemoWorkingDays(): WorkingDay[] {
+  try {
+    const stored = localStorage.getItem(DEMO_WORKING_DAYS_STORAGE_KEY);
+    if (!stored) return INITIAL_WORKING_DAYS;
+    const parsed: unknown = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return INITIAL_WORKING_DAYS;
+    const validDays = parsed.filter((item): item is WorkingDay => {
+      if (typeof item !== 'object' || item === null) return false;
+      const day = item as Record<string, unknown>;
+      return (
+        typeof day.id === 'string' &&
+        typeof day.date === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(day.date) &&
+        typeof day.dayOfWeek === 'string' &&
+        typeof day.isWorking === 'boolean'
+      );
+    });
+    return validDays.length > 0 ? validDays : INITIAL_WORKING_DAYS;
+  } catch (error) {
+    console.error('Could not read the local demo working-day calendar.', error);
+    return INITIAL_WORKING_DAYS;
+  }
+}
+
 export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('bcafly_authenticated') === 'true';
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [currentRole, setCurrentRole] = useState<UserRole>('faculty');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [failedLoginAttempts, setFailedLoginAttempts] = useState<number>(0);
@@ -415,6 +478,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
   const [facultyList, setFacultyList] = useState<FacultyMember[]>(INITIAL_FACULTY);
   const [students, setStudents] = useState<Student[]>(INITIAL_STUDENTS);
+  const [rollCallSessions, setRollCallSessions] = useState<FinalizedRollCall[]>(readDemoRollCalls);
   const [facultyCourseAssignments, setFacultyCourseAssignments] = useState<FacultyCourseAssignment[]>(INITIAL_FACULTY_COURSE_ASSIGNMENTS);
   const [studentCourseEnrollments, setStudentCourseEnrollments] = useState<StudentCourseEnrollment[]>(INITIAL_STUDENT_COURSE_ENROLLMENTS);
   const [assignments, setAssignments] = useState<StudentAssignment[]>(INITIAL_ASSIGNMENTS);
@@ -437,7 +501,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Supporting modules
   const [classes] = useState<ClassSection[]>(CLASSES);
-  const [workingDays, setWorkingDays] = useState<WorkingDay[]>(INITIAL_WORKING_DAYS);
+  const [workingDays, setWorkingDays] = useState<WorkingDay[]>(readDemoWorkingDays);
   const [attendanceSettings, setAttendanceSettings] = useState<AttendanceSettings>(INITIAL_ATTENDANCE_SETTINGS);
   const [smsSettings, setSmsSettings] = useState<SmsSettings>(DEFAULT_SMS_SETTINGS);
   const [smsTemplates, setSmsTemplates] = useState<SmsTemplate[]>(MASTER_SMS_TEMPLATES);
@@ -451,6 +515,36 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [documents, setDocuments] = useState<StudentDocument[]>([]);
   const [tenants, setTenants] = useState<TenantInfo[]>(INITIAL_TENANTS);
   const [securityIncidents, setSecurityIncidents] = useState<SecurityIncident[]>([]);
+
+  const studentsWithAttendance = useMemo(
+    () =>
+      students.map((student) => {
+        const summary = calculateAttendanceSummary(student, rollCallSessions);
+        return {
+          ...student,
+          attendanceRate: summary.percent,
+          totalClassesHeld: summary.classesHeld,
+          totalClassesAttended: summary.classesAttended,
+        };
+      }),
+    [students, rollCallSessions],
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEMO_ROLL_CALL_STORAGE_KEY, JSON.stringify(rollCallSessions));
+    } catch (error) {
+      console.error('Could not save the local demo roll-call history.', error);
+    }
+  }, [rollCallSessions]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEMO_WORKING_DAYS_STORAGE_KEY, JSON.stringify(workingDays));
+    } catch (error) {
+      console.error('Could not save the local demo working-day calendar.', error);
+    }
+  }, [workingDays]);
 
   // Refresh all state directly from backend APIs (Single Source of Truth)
   const refreshData = useCallback(async () => {
@@ -559,6 +653,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const switchRole = (role: UserRole, targetId?: string) => {
+    if (isAuthenticated) return;
     setCurrentRole(role);
     if (role === 'faculty' && targetId) {
       const fac = facultyList.find((f) => f.id === targetId) || DEFAULT_FALLBACK_FACULTY;
@@ -577,96 +672,109 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, error: 'Too many failed login attempts. Rate limiting engaged.' };
     }
 
-    const input = email.trim().toLowerCase();
-    const pass = password.trim();
+    const facultyAccounts: DemoLoginAccount[] = facultyList.map((faculty, index) => {
+      const user: User = {
+        id: faculty.id,
+        name: faculty.name,
+        email: faculty.email,
+        role: 'faculty',
+        phone: faculty.phone || '',
+        departmentId: 'dept-bca',
+        isActive: true,
+        createdAt: '2026-08-01',
+        designation: faculty.designation,
+      };
+      const number = index + 1;
+      return {
+        user,
+        aliases: [faculty.id, faculty.email, `faculty${number}`, `faculty${number}@bcafly.edu`],
+        passwords: ['student123', 'faculty123'],
+      };
+    });
+    const studentAccounts: DemoLoginAccount[] = students.map((student, index) => {
+      const user: User = {
+        id: student.id,
+        name: student.name,
+        email: student.email,
+        role: 'student',
+        phone: student.phone,
+        departmentId: 'dept-bca',
+        isActive: true,
+        createdAt: '2026-08-01',
+        studentId: student.studentId,
+        semester: student.semester,
+      };
+      return {
+        user,
+        aliases: [
+          student.id,
+          student.studentId,
+          student.email,
+          ...(index === 0 || index === 5 ? [`student${index + 1}`] : []),
+        ],
+        passwords: ['student123'],
+      };
+    });
+    const basicAccounts = [
+      ...adminList,
+      ...superAdminList,
+      ...parentList,
+      ...counselorList,
+    ].map((user): DemoLoginAccount => ({
+      user,
+      aliases: [user.id, user.username || '', user.email],
+      passwords: [user.password || '', 'student123'].filter(Boolean),
+    }));
+    const targetUser = authenticateDemoAccount(email, password, roleHint, [
+      ...basicAccounts,
+      ...facultyAccounts,
+      ...studentAccounts,
+    ]);
 
-    let matchedRole: UserRole | null = null;
-    let targetUser: User | null = null;
-
-    if (input === 'superadmin' || input === 'superadmin@bcafly.edu' || (roleHint === 'super_admin' && !input.includes('@'))) {
-      matchedRole = 'super_admin';
-      targetUser = activeSuperAdmin || DEFAULT_SUPER_ADMIN;
-    } else if (input === 'admin' || input === 'admin@bcafly.edu' || (roleHint === 'admin' && !input.includes('@'))) {
-      matchedRole = 'admin';
-      targetUser = adminList[0] || DEFAULT_ROOT_ADMIN;
-    } else if (input === 'faculty1' || input === 'faculty1@bcafly.edu' || input === 'sarah.jenkins@bcafly.edu' || input.includes('sarah')) {
-      matchedRole = 'faculty';
-      const fac = facultyList.find((f) => f.id === 'fac-001' || f.email.toLowerCase().includes('sarah')) || facultyList[0] || DEFAULT_FALLBACK_FACULTY;
-      targetUser = { id: fac.id, name: fac.name, email: fac.email, role: 'faculty', phone: fac.phone, departmentId: 'dept-bca', isActive: true, createdAt: '2026-08-01', designation: fac.designation };
-      setActiveFacultyState(fac);
-    } else if (input === 'faculty2' || input === 'faculty2@bcafly.edu' || input === 'rajesh.kumar@bcafly.edu' || input.includes('rajesh')) {
-      matchedRole = 'faculty';
-      const fac = facultyList.find((f) => f.id === 'fac-002' || f.email.toLowerCase().includes('rajesh')) || facultyList[1] || facultyList[0] || DEFAULT_FALLBACK_FACULTY;
-      targetUser = { id: fac.id, name: fac.name, email: fac.email, role: 'faculty', phone: fac.phone, departmentId: 'dept-bca', isActive: true, createdAt: '2026-08-01', designation: fac.designation };
-      setActiveFacultyState(fac);
-    } else if (input.startsWith('student') || input.includes('@student.bcafly.edu') || roleHint === 'student') {
-      matchedRole = 'student';
-      let st: Student | undefined;
-      const numMatch = input.match(/student(\d+)/);
-      if (numMatch) {
-        const idx = parseInt(numMatch[1], 10);
-        st = students.find((s) => s.studentId === `BCA261${idx.toString().padStart(2, '0')}` || s.id === `stu-${idx.toString().padStart(3, '0')}`);
-      }
-      if (!st) st = findStudentForLogin(students, input) || DEFAULT_FALLBACK_STUDENT;
-      targetUser = { id: st.id, name: st.name, email: st.email, role: 'student', phone: st.phone, departmentId: 'dept-bca', isActive: true, createdAt: '2026-08-01', studentId: st.studentId, semester: st.semester };
-      setActiveStudentState(st);
-    } else if (input === 'parent1' || input.includes('parent') || roleHint === 'parent') {
-      matchedRole = 'parent';
-      targetUser = parentList[0] || DEFAULT_FALLBACK_PARENT;
-    } else if (input === 'counselor1' || input.includes('counselor') || roleHint === 'counselor') {
-      matchedRole = 'counselor';
-      targetUser = activeCounselor || DEFAULT_FALLBACK_COUNSELOR;
-    } else if (roleHint === 'faculty') {
-      matchedRole = 'faculty';
-      const fac = facultyList[0] || DEFAULT_FALLBACK_FACULTY;
-      targetUser = { id: fac.id, name: fac.name, email: fac.email, role: 'faculty', phone: fac.phone, departmentId: 'dept-bca', isActive: true, createdAt: '2026-08-01', designation: fac.designation };
-      setActiveFacultyState(fac);
-    } else {
-      matchedRole = roleHint || 'admin';
-      targetUser = DEFAULT_ROOT_ADMIN;
-    }
-
-    const validPasswords = ['student123', 'bca2026!', 'bca2026', 'password', 'faculty123', 'admin123', 'superadmin', 'admin', 'faculty1', 'faculty2', 'student1', 'student6', 'parent1', 'counselor1', '••••••••••••'];
-    const isPasswordValid = validPasswords.includes(pass) || pass.length >= 4;
-
-    if (!matchedRole || !targetUser || !isPasswordValid) {
+    if (!targetUser) {
       setFailedLoginAttempts((prev) => prev + 1);
       return { success: false, error: 'Invalid credentials. Please verify your login details.' };
     }
 
     setFailedLoginAttempts(0);
-    setCurrentRole(matchedRole);
+    setCurrentRole(targetUser.role);
+    if (targetUser.role === 'faculty') {
+      const faculty = facultyList.find((item) => item.id === targetUser.id);
+      if (faculty) setActiveFacultyState(faculty);
+    } else if (targetUser.role === 'student') {
+      const student = students.find((item) => item.id === targetUser.id);
+      if (student) setActiveStudentState(student);
+    } else if (targetUser.role === 'parent') {
+      setActiveParentState(targetUser);
+    } else if (targetUser.role === 'counselor') {
+      setActiveCounselorState(targetUser);
+    } else if (targetUser.role === 'super_admin') {
+      setActiveSuperAdminState(targetUser);
+    }
     setIsAuthenticated(true);
     setAccessDeniedMessage(null);
-    try {
-      localStorage.setItem('bcafly_authenticated', 'true');
-    } catch {
-      // ignore
-    }
 
-    return { success: true, role: matchedRole };
+    return { success: true, role: targetUser.role };
   };
 
   const logout = () => {
     setIsAuthenticated(false);
     setAccessDeniedMessage(null);
-    try {
-      localStorage.removeItem('bcafly_authenticated');
-    } catch {
-      // ignore
-    }
   };
 
   const requestPasswordReset = (email: string) => {
-    return { success: true, message: `Password reset instructions dispatched to ${email}.` };
+    void email;
+    return { success: false, message: 'Password reset is not configured in this browser demo.' };
   };
 
   const setActiveFaculty = (fac: FacultyMember) => {
+    if (isAuthenticated && (currentRole !== 'faculty' || fac.id !== activeFaculty.id)) return;
     setActiveFacultyState(fac);
     if (currentRole !== 'faculty') setCurrentRole('faculty');
   };
 
   const setActiveStudent = (st: Student) => {
+    if (isAuthenticated && (currentRole !== 'student' || activeStudent.id !== st.id)) return;
     setActiveStudentState(st);
     if (currentRole !== 'student') setCurrentRole('student');
   };
@@ -860,7 +968,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // =========================================================================
 
   const getScopedStudentsForActiveFaculty = (): Student[] => {
-    return getFacultyScopedStudents(currentRole, activeFaculty, students);
+    return getFacultyScopedStudents(currentRole, activeFaculty, studentsWithAttendance);
   };
 
   const getAssignedCoursesForFaculty = (facultyId: string, semester?: number | 'all'): Course[] => {
@@ -961,82 +1069,27 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true, message: `Recorded attendance for ${records.length} students` };
   };
 
-  const markAndFinalizeAttendance = (
-    classId: string,
+  const finalizeRollCall = (
+    date: string,
+    section: string,
     records: { studentId: string; status: 'present' | 'absent' | 'late' }[]
   ) => {
-    const dateStr = new Date().toISOString().split('T')[0];
-    saveCourseAttendance(
-      classId || 'course-default',
-      activeFaculty.id,
-      dateStr,
-      'THEORY',
-      records.map((r) => ({
-        studentId: r.studentId,
-        status: r.status.toUpperCase() as any
-      })),
-      true
-    );
-    const absents = records.filter((r) => r.status === 'absent');
-    const user = getCurrentUser();
-
-    // Automatically dispatch SMS alerts for absent students (Demo Safe via executeSmsDispatch)
-    absents.forEach(async (rec) => {
-      const student = students.find((s) => s.id === rec.studentId || s.studentId === rec.studentId);
-      const recipientPhone = student?.parentPhone || student?.phone || '+1 (555) 301-9900';
-      const studentName = student?.name || 'Student';
-      const attendanceRate = student ? Math.max(0, Math.round(student.attendanceRate - 2.5)) : 68;
-
-      const template = smsTemplates.find((t) => t.key === 'ATTENDANCE_ALERT') || smsTemplates[0];
-      const renderedBody = template ? renderTemplate(template.body, {
-        student_name: studentName,
-        subject: 'Web Application Architecture',
-        attendance_rate: attendanceRate,
-        threshold: smsSettings.attendanceThresholdPct
-      }) : `Dear Parent, ward ${studentName} is marked absent today. Current attendance: ${attendanceRate}%.`;
-
-      const dispatchRes = await executeSmsDispatch(recipientPhone, renderedBody, smsSettings);
-
-      const newMsg: SmsMessage = {
-        id: `sms-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        studentId: student?.id || rec.studentId,
-        studentName,
-        recipientUserId: student?.id,
-        recipientPhone,
-        recipientType: 'Parent',
-        messageType: 'ATTENDANCE',
-        templateId: template?.id || 'tpl-attendance-alert',
-        body: renderedBody,
-        status: dispatchRes.success ? 'sent' : 'failed',
-        sentAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        providerMessageId: dispatchRes.providerMessageId || `mock_err_${Date.now()}`,
-        errorMessage: dispatchRes.error,
-        triggerReason: 'attendance_below_threshold',
-        triggeredByUserId: activeFaculty.id,
-        createdAt: new Date().toISOString()
-      };
-
-      setSmsMessages((prev) => [newMsg, ...prev]);
+    const result = finalizeRollCallRecord({
+      authenticated: isAuthenticated,
+      role: currentRole,
+      faculty: activeFaculty,
+      students,
+      section,
+      date,
+      isWorkingDay: workingDays.some((day) => day.date === date && day.isWorking),
+      records,
+      existingSessions: rollCallSessions,
     });
 
-    const newLog: AuditLog = {
-      id: `aud-${Date.now()}`,
-      actorUserId: user.id,
-      actorName: user.name,
-      actorRole: currentRole,
-      action: 'SMS_DISPATCH_TRIGGERED',
-      entityType: 'sms',
-      entityId: `session-${Date.now()}`,
-      ip: '127.0.0.1',
-      createdAt: new Date().toISOString()
-    };
-    setAuditLogs((prev) => [newLog, ...prev]);
-
-    return {
-      success: true,
-      smsCount: absents.length,
-      message: `Attendance finalized for ${records.length} students. ${absents.length} shortage SMS alerts dispatched via ${smsSettings.provider.toUpperCase()} provider.`
-    };
+    if (result.success) {
+      setRollCallSessions((previous) => [...previous, result.session]);
+    }
+    return result;
   };
 
   const saveCourseMarks = async (
@@ -1155,10 +1208,25 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAttendanceSettings((prev) => ({ ...prev, ...settings }));
   };
 
-  const toggleWorkingDay = (dateStr: string) => {
-    setWorkingDays((prev) =>
-      prev.map((wd) => (wd.date === dateStr ? { ...wd, isWorking: !wd.isWorking } : wd))
-    );
+  const setWorkingDay = (dateStr: string, isWorking: boolean) => {
+    if (!isAuthenticated || currentRole !== 'admin') return false;
+    const date = new Date(`${dateStr}T00:00:00.000Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) ||
+      Number.isNaN(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== dateStr
+    ) {
+      return false;
+    }
+    const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+    setWorkingDays((previous) => {
+      const existing = previous.some((day) => day.date === dateStr);
+      const next = existing
+        ? previous.map((day) => (day.date === dateStr ? { ...day, isWorking } : day))
+        : [...previous, { id: `wd-${dateStr}`, date: dateStr, dayOfWeek, isWorking }];
+      return next.sort((left, right) => left.date.localeCompare(right.date));
+    });
+    return true;
   };
 
   const updateCondonationStatus = (studentId: string, status: 'Pending' | 'Approved' | 'Debarred') => {
@@ -1261,6 +1329,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const resetDemoData = () => {
+    setRollCallSessions([]);
     refreshData();
   };
 
@@ -1287,11 +1356,11 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...doc,
       id: `doc-${Date.now()}`,
       uploadDate: new Date().toISOString().split('T')[0],
-      isVerified: true,
-      accessToken: `tok_${Math.random().toString(36).slice(2, 8)}`
+      isVerified: false,
+      accessToken: ''
     };
     setDocuments((prev) => [newDoc, ...prev]);
-    return { success: true, message: 'Document uploaded securely', document: newDoc };
+    return { success: true, message: 'Document details saved in demo state; no file contents were uploaded.', document: newDoc };
   };
 
   const deleteDocument = (id: string) => {
@@ -1428,10 +1497,11 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
         batches,
         courses,
         facultyList,
-        students,
+        students: studentsWithAttendance,
         facultyCourseAssignments,
         studentCourseEnrollments,
         assignments,
+        rollCallSessions,
         courseMarks,
         courseAttendance,
         auditLogs,
@@ -1506,13 +1576,13 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
         getScopedDocumentsForStudent,
         getScopedTimetable,
         saveCourseAttendance,
-        markAndFinalizeAttendance,
+        finalizeRollCall,
         saveCourseMarks,
         addMentoringSession,
         createCounselingReferral,
         addCounselingNote,
         updateAttendanceSettings,
-        toggleWorkingDay,
+        setWorkingDay,
         updateCondonationStatus,
         updateSmsTemplate,
         updateSmsSettings,

@@ -1,119 +1,54 @@
 # BcaFly — Academic Governance & Mentoring Platform
 
-BcaFly is a modern institutional academic management platform designed for the Department of Computer Applications (BCA). It enforces a **Single Source of Truth** relational database architecture with strict role-based access control across Administration, Faculty, Student, Guardian, and Counseling portals.
+BcaFly is a React prototype for reducing administrative load in Computer Applications departments and making attendance shortages visible earlier. Phase 1 demonstrates faculty sign-in, assigned mentee cohorts, section roll-call, a configured working-day calendar, and attendance-risk indicators.
 
----
+## Current implementation
 
-## 🛠️ Technology Stack
+- The repository currently contains a Vite/React frontend and mock data. It does **not** contain the REST API server described in earlier drafts of this README.
+- The Phase 1 sign-in is a demo credential check in the browser, not production authentication. Role and roster guards improve the demo flow but are not a security boundary.
+- Attendance records and the demo working-day calendar are saved in this browser's local storage. Do not enter real student information.
+- Demo cohorts contain 42 mentees per faculty member. Generated roster entries are fictional.
+- Attendance uses attended classes divided by classes held. Present and late count as attended. Only finalized roll-calls on dates configured as working days add a class to the totals. Red means below 75%; amber means 75% to below 80%.
+- No SMS is sent when a roll-call is finalized. Counseling and other existing portal features should not be treated as confidential or production-secure without server-enforced controls.
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  BcaFly Platform Tech Stack Breakdown                                      │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  [TypeScript: 98.5%]                                                        │
-│  ├── Frontend: React 19 • Vite 6 • Tailwind CSS 4 • Lucide Icons            │
-│  └── Backend: Node.js 22 • Express 5 • TSX                                   │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  [Python: 1.3%]                                                             │
-│  └── Analytics Microservice: Python 3.12 • Flask • Pandas • NumPy           │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  [Other: 0.2%]                                                              │
-│  └── DDL Relational Schemas • JSON Configuration • Automation Scripts       │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+Production use requires a backend that owns authentication, session handling, assignment authorization, attendance transactions, an authoritative institutional calendar, audit history, and protected storage.
 
-### Layer Details
+## Technology
 
-| Technology Layer | Languages & Frameworks | Codebase Share | Purpose & Core Capabilities |
-|---|---|---|---|
-| **Frontend Application** | **TypeScript 5.8**, React 19, Vite 6, Tailwind CSS 4, Lucide Icons | **~65%** | Multi-portal interfaces (Admin, Faculty, Student, Guardian, Counselor), live reactive contexts (`DemoContext.tsx`), assignment-scoped views, clean zero-record states. |
-| **Core Backend REST API** | **TypeScript 5.8**, Node.js 22, Express 5, TSX, In-Memory Store Layer | **~33.5%** | Authoritative Single Source of Truth engine (29 relational schemas), role-based middleware, transactional CSV batch importers, immutable audit logger. |
-| **Analytics & AI Engine** | **Python 3.12**, Flask, Pandas, NumPy | **1.3%** | Attendance shortage trajectory forecaster, statistical CIA marks distribution, condonation eligibility calculator, academic risk classification (`server/python/analytics_service.py`). |
-| **Infrastructure & DDL** | DDL Schemas, JSON, PowerShell / Bash | **0.2%** | Relational schemas, foreign key constraints, migration scripts, platform architecture specifications. |
+- React 19, TypeScript 5.8, Vite 6
+- Tailwind CSS 4 and Lucide icons
+- Vitest
 
----
+## Run locally
 
-## 🏛️ Platform Architecture Components
+Prerequisite: Node.js 18 or later.
 
-For detailed architecture specifications, data flows, and security boundaries, refer to the [Platform Architecture Specification](docs/PLATFORM_ARCHITECTURE.md).
-
-- **In-Memory Store — Source of Truth:** Central authoritative data engine maintaining departments, courses (Sem 1–6), faculty allocations, student enrollments, attendance ledgers, marks, mentoring notes, and immutable audit logs.
-- **Active Sync:** Automatically cascades administrator-approved master data across Faculty Workspaces, Student Portals, Guardian Portals, and Public Sites without requiring manual database queries or redeployments.
-- **Live DB:** Production-ready database engine with transactional safety, automated auditing, and soft-delete/archive preservation for academic history.
-- **CSV Batch Import:** Controlled batch onboarding tool with column validation, duplicate detection, interactive row-level error reporting, and transactional commit.
-- **Public Site:** Sanitized, read-only institutional portal for department overviews, course catalogs, public faculty directories, and announcements without exposing student private records.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Node.js (v18+)
-- Python 3.10+ (for optional Python analytics microservice)
-- npm or yarn
-
-### 1. Install Dependencies
 ```bash
-npm install
+npm ci
+npm run dev
 ```
 
-### 2. Environment Configuration
-Create a `.env` or `.env.local` file in the root directory:
-```env
-PORT=5000
-VITE_API_URL=http://localhost:5000/api
-```
+Open [http://localhost:3000](http://localhost:3000).
 
-### 3. Run Locally
+## Faculty demo accounts
 
-**Option A — Run all services concurrently (Frontend + Backend + AI):**
+Select **Faculty** on the sign-in screen:
+
+| Login | Demo password |
+|---|---|
+| `faculty1` | `student123` |
+| `faculty2` | `student123` |
+
+These are public demo credentials and must never be reused for real accounts.
+
+## Calendar and roll-call
+
+An administrator can add a date or mark a holiday under **Attendance Policies & Cutoff Controls**. Faculty choose a date from the configured calendar, mark each mentee present, absent, or late, and finalize once. Finalized roll-calls are locked for that section and date. The seeded dates are sample data, not an official institutional calendar.
+
+## Checks
+
 ```bash
-npm run dev:all
-```
-
-**Option B — Run individually:**
-- Start Core TypeScript Backend:
-  ```bash
-  npm run server
-  ```
-- Start Python Analytics Microservice (optional):
-  ```bash
-  npm run server:ai
-  ```
-- Start Vite Frontend:
-  ```bash
-  npm run dev
-  ```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## 🧪 Testing & Verification
-
-Run TypeScript compilation check:
-```bash
-npx tsc --noEmit
-```
-
-Build production bundle:
-```bash
+npm test
+npm run lint
 npm run build
 ```
-
-Run 8-Step Institution Setup API verification:
-```bash
-npx tsx scratch/verify_admin_first.ts
-```
-
----
-
-## 🔒 Security & RBAC Model
-
-| Role | Operational Scope |
-|---|---|
-| **Institutional Admin** | Full master data management (Departments, Semesters 1–6, Courses, Faculty, Students, Enrollments, Allocations, CSV Import, Audit Logs). |
-| **Faculty** | Scoped strictly to assigned courses, batches, and mentee cohorts. Roll-call attendance, CIA grading, and mentoring notes. |
-| **Student** | Self-scoped view of active semester enrollment, CIA score ledgers, attendance rates, and mentor contact. |
-| **Guardian** | Scoped strictly to linked student profile, attendance summaries, and official carrier SMS logs. |
-| **Counselor** | Protected counseling cell for student referrals and confidential notes. |

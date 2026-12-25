@@ -138,7 +138,7 @@ export const DashboardRibbon: React.FC<DashboardRibbonProps> = ({
               {/* Security Notice */}
               <div className="border-t border-slate-100 pt-2 px-2">
                 <p className="text-[10px] text-slate-500 leading-tight">
-                  <span className="font-semibold text-slate-700">Role Security:</span> To switch to Admin, Student, Parent, or Counselor workspaces, please use <strong className="text-slate-800">Switch Account</strong> via secure institutional authentication.
+                  <span className="font-semibold text-slate-700">Demo role views:</span> Use <strong className="text-slate-800">Switch Account</strong> to preview another sample workspace. This browser-only switch is not production authentication.
                 </p>
               </div>
             </div>
@@ -164,7 +164,7 @@ export const DashboardRibbon: React.FC<DashboardRibbonProps> = ({
           id="dashboard-ribbon-audit-btn"
           onClick={onOpenAudit}
           className="px-3 py-1.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-          title="Open SHA-256 Tamper-Evident Institutional Audit Trail"
+          title="Open the demo activity log; entries are not cryptographically tamper-evident"
         >
           <Eye className="w-3.5 h-3.5 text-slate-600" />
           <span>Audit Trail</span>

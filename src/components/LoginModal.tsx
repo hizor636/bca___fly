@@ -62,7 +62,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           completeLogin(res.role);
         }
       } else {
-        setErrorMessage(res.error || 'Authentication failed. Please verify institutional credentials.');
+        setErrorMessage(res.error || 'Demo sign-in failed. Check the sample username and password.');
       }
     }, 400);
   };
@@ -70,7 +70,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const handleMfaSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (mfaCode.trim().length < 4) {
-      setErrorMessage('Please enter the 6-digit verification code sent to your registered authenticator.');
+      setErrorMessage('Enter at least 4 characters to continue the demo.');
       return;
     }
 
@@ -107,7 +107,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           completeLogin(res.role);
         }
       } else {
-        setErrorMessage(res.error || 'Quick authentication failed.');
+        setErrorMessage(res.error || 'Quick demo sign-in failed.');
       }
     }, 300);
   };
@@ -125,7 +125,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       return;
     }
     const res = requestPasswordReset(email.trim());
-    setResetSuccessMessage(res.message);
+    setResetSuccessMessage(null);
+    setErrorMessage(res.message);
   };
 
   return (
@@ -150,17 +151,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           </div>
           <h3 className="text-2xl font-bold text-slate-900 tracking-tight font-serif">
             {viewMode === 'login'
-              ? 'Institutional Authentication'
+              ? 'Demo Sign-In'
               : viewMode === 'mfa'
-              ? 'Multi-Factor Verification'
+              ? 'Admin Verification Simulation'
               : 'Password Recovery'}
           </h3>
           <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
             {viewMode === 'login'
-              ? 'Enter verified email or institutional ID. Server validates cryptographic role scope.'
+              ? 'Use a configured sample account. This prototype checks credentials in the browser only.'
               : viewMode === 'mfa'
-              ? 'High-privilege account detected. Enter TOTP code from your mobile authenticator.'
-              : 'Enter your registered institutional email to receive an instant recovery token.'}
+              ? 'No authenticator is configured. Enter any 4 or more characters to continue this demo.'
+              : 'Password recovery is not configured in this browser demo.'}
           </p>
         </div>
 
@@ -168,9 +169,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         {loginSuccessRole && (
           <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2 animate-in fade-in duration-150">
             <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto animate-bounce" />
-            <h4 className="font-bold text-slate-900 text-base">Identity Verified</h4>
+            <h4 className="font-bold text-slate-900 text-base">Demo account accepted</h4>
             <p className="text-xs text-slate-600">
-              Redirecting to your role-scoped {loginSuccessRole.replace('_', ' ').toUpperCase()} workspace...
+              Opening the prototype {loginSuccessRole.replace('_', ' ').toUpperCase()} view...
             </p>
           </div>
         )}
@@ -357,9 +358,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 w-3.5 h-3.5"
                   />
-                  <span>Remember verified session</span>
+                  <span>Demo session only</span>
                 </label>
-                <span className="text-[11px] text-slate-400">TLS 1.3 • AES-256</span>
+                <span className="text-[11px] text-slate-400">Browser-only prototype</span>
               </div>
 
               <button
@@ -381,7 +382,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             {/* SSO Providers */}
             <div className="mt-5 pt-5 border-t border-slate-100 text-center space-y-2">
               <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
-                Institutional Single Sign-On &amp; Root Admin
+                Sample role shortcuts
               </span>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <button
@@ -411,22 +412,22 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-900 flex items-start gap-3">
               <Fingerprint className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
               <div>
-                <strong className="block font-bold">MFA Policy Active</strong>
-                <span>Administrator account required step-up verification. Enter code <strong>784912</strong> (simulated).</span>
+                <strong className="block font-bold">Demo verification only</strong>
+                <span>This does not verify a second factor. Any 4 or more characters will continue.</span>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                6-Digit Authenticator Token
+                Demo verification input
               </label>
               <div className="relative">
                 <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   required
-                  maxLength={6}
-                  placeholder="784912"
+                  maxLength={16}
+                  placeholder="Enter 4+ characters"
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 text-base font-mono tracking-widest text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-slate-900"

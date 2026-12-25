@@ -27,12 +27,14 @@ BcaFly must protect:
 
 ## Current Deployment Scope
 
+The current checkout is a browser-only prototype. Its role checks, demo credentials, and browser-local attendance/calendar storage are for interaction testing only; they do not protect real student data or replace server-side authorization. Use fictional data only.
+
 | Component | Current approach | Security requirement |
 |---|---|---|
-| Frontend | Next.js / Vite React deployed on Vercel | Do not expose secrets in browser code |
+| Frontend | Vite React demo with mock records | Treat all client-side checks and storage as user-editable |
 | Repository | GitHub/Git | No passwords, tokens, API keys, or database URLs committed |
-| Demo mode | Mock/demo data | Use fictional data only; never real student data |
-| Future backend/API | Server-side API or backend | Enforce authentication, role checks, assignment checks, validation, and audit logging |
+| Demo mode | Fictional mock data; attendance and calendar persist in browser local storage | Never use real student data |
+| Backend/API | Not included in this checkout | Production requires server authentication, role and assignment checks, validation, durable storage, and audit logging |
 
 ---
 

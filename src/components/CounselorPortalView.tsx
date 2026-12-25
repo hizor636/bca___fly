@@ -59,7 +59,7 @@ export const CounselorPortalView: React.FC<CounselorPortalViewProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 animate-in fade-in duration-150">
-      {/* Top Banner: Confidentiality Safeguards */}
+      {/* Top Banner: Demo limitations */}
       <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-white flex-shrink-0">
@@ -68,18 +68,18 @@ export const CounselorPortalView: React.FC<CounselorPortalViewProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full">
-                Protected Clinical Intake
+                Counseling Demo
               </span>
               <span className="flex items-center gap-1 text-xs text-slate-400">
                 <Lock className="w-3 h-3" />
-                Confidentiality Level: Encrypted
+                No privacy boundary
               </span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight mt-0.5">
               Counseling &amp; Student Wellness Center
             </h1>
             <p className="text-xs text-slate-400">
-              Welcome, {currentUser?.name || 'Counselor'}. Clinical records and treatment plans are strictly restricted to the counseling cell. Faculty mentors receive sanitized status markers only.
+              Welcome, {currentUser?.name || 'Counselor'}. This prototype does not protect or isolate counseling data. Use fictional records only; never enter clinical notes or real personal information.
             </p>
           </div>
         </div>
@@ -172,7 +172,7 @@ export const CounselorPortalView: React.FC<CounselorPortalViewProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Case Management & Confidential Notes */}
+        {/* Right Column: Demo case management and notes */}
         {activeReferral && (
           <div className="lg:col-span-2 space-y-6">
             {/* Case Overview Card */}
@@ -181,7 +181,7 @@ export const CounselorPortalView: React.FC<CounselorPortalViewProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Case Dossier #{activeReferral.id}
+                      Demo Referral #{activeReferral.id}
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
                       Reason: {activeReferral.reasonCode.replace('_', ' ').toUpperCase()}
@@ -214,17 +214,17 @@ export const CounselorPortalView: React.FC<CounselorPortalViewProps> = ({
               </div>
             </div>
 
-            {/* Confidential Counseling Session Notes */}
+            {/* Demo counseling notes; this frontend does not isolate them */}
             <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 text-slate-900" />
                   <h3 className="font-bold text-slate-900 text-base">
-                    Confidential Clinical Notes ({activeReferralNotes.length})
+                    Demo Notes ({activeReferralNotes.length})
                   </h3>
                 </div>
                 <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
-                  Strictly Invisible to Faculty &amp; Students
+                  Not access-controlled
                 </span>
               </div>
 
@@ -256,12 +256,12 @@ export const CounselorPortalView: React.FC<CounselorPortalViewProps> = ({
               {/* Add New Session Note Form */}
               <form onSubmit={handleAddNote} className="pt-4 border-t border-slate-100 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Log New Confidential Counseling Session
+                  Add Demo Note (Fictional Data Only)
                 </h4>
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Clinical Observations &amp; Session Notes (Protected)
+                    Demo observations (not private or protected)
                   </label>
                   <textarea
                     rows={3}
@@ -322,7 +322,7 @@ export const CounselorPortalView: React.FC<CounselorPortalViewProps> = ({
               {showSuccessToast && (
                 <div className="p-3 bg-emerald-50 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 border border-emerald-200 animate-in fade-in">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Confidential note securely saved and audit-logged. Mentor status updated.</span>
+                  <span>Demo note saved in browser state. Confidential storage and an audit log are not implemented.</span>
                 </div>
               )}
             </div>

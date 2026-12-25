@@ -81,7 +81,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     assignFacultyToCourse,
     reassignStudent,
     updateAttendanceSettings,
-    toggleWorkingDay,
+    setWorkingDay,
     updateCondonationStatus,
     updateSmsTemplate,
     smsSettings,
@@ -125,6 +125,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const [studentForm, setStudentForm] = useState({ name: '', studentId: '', email: '', phone: '', parentPhone: '', semester: 1, section: 'A', course: 'Bachelor of Computer Applications' });
   const [enrollForm, setEnrollForm] = useState({ studentId: '', courseId: '', semester: 1, section: 'A' });
   const [allocateForm, setAllocateForm] = useState({ facultyId: '', courseId: '', section: 'A', batch: '2026-27', academicYear: '2026-27' });
+  const [calendarDate, setCalendarDate] = useState('');
 
   // Notice & Assessment Scheme Forms
   const [noticeForm, setNoticeForm] = useState<{
@@ -215,6 +216,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const showFeedback = (type: 'success' | 'error', message: string) => {
     setFeedback({ type, message });
     setTimeout(() => setFeedback(null), 4000);
+  };
+
+  const handleSetWorkingDay = (isWorking: boolean) => {
+    if (!calendarDate) {
+      showFeedback('error', 'Choose a calendar date first.');
+      return;
+    }
+    if (!setWorkingDay(calendarDate, isWorking)) {
+      showFeedback('error', 'The demo calendar can only be edited from the client-side admin role view.');
+      return;
+    }
+    showFeedback('success', `${calendarDate} set as ${isWorking ? 'a working day' : 'a holiday'}.`);
   };
 
   const handleSaveTemplate = () => {
@@ -862,6 +875,55 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
             </div>
           </div>
+
+          <section aria-labelledby="institutional-calendar-title" className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+            <div>
+              <h4 id="institutional-calendar-title" className="text-sm font-bold text-slate-900">Institutional working-day calendar</h4>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Demo calendar only. Add each official working date or holiday; roll-call finalization is blocked for holidays and unlisted dates.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <label htmlFor="working-day-date" className="flex flex-1 flex-col gap-1 text-xs font-semibold text-slate-700">
+                Calendar date
+                <input
+                  id="working-day-date"
+                  type="date"
+                  value={calendarDate}
+                  onChange={(event) => setCalendarDate(event.target.value)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSetWorkingDay(true)}
+                  className="rounded-full bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                >
+                  Set working day
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetWorkingDay(false)}
+                  className="rounded-full border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+                >
+                  Mark holiday
+                </button>
+              </div>
+            </div>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {workingDays.map((day) => (
+                <li key={day.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                  <span className="font-medium text-slate-700">{day.date} · {day.dayOfWeek}</span>
+                  <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${
+                    day.isWorking ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                  }`}>
+                    {day.isWorking ? 'Working' : 'Holiday'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       )}
 

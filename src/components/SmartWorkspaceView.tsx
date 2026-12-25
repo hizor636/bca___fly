@@ -47,20 +47,23 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
     workingDays,
     attendanceSettings,
     classes,
-    markAndFinalizeAttendance
+    rollCallSessions,
+    finalizeRollCall
   } = useDemoStore();
 
-  const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || '');
-  const selectedClass = classes.find((c) => c.id === selectedClassId) || classes[0] || null;
+  const facultyClasses = classes.filter((item) => item.assignedFacultyId === activeFaculty.id);
+  const [selectedClassId, setSelectedClassId] = useState<string>(facultyClasses[0]?.id || '');
+  const selectedClass = facultyClasses.find((item) => item.id === selectedClassId) || facultyClasses[0] || null;
   const classSemNum = selectedClass ? (parseInt(selectedClass.semesterId?.replace('sem-', '') || '5', 10) || 5) : 5;
 
   // Scoped students for roll-call: filter by active faculty's assigned students enrolled in this class's semester
   const classStudents = students.filter(
-    (s) => s.semester === classSemNum && (s.assignedFacultyId === activeFaculty?.id || s.assignedFaculty === activeFaculty?.name)
-  ).slice(0, 12);
-
-  // Fallback to top students if active faculty has fewer mentees in this specific class semester
-  const displayStudents = classStudents.length > 0 ? classStudents : students.slice(0, 8);
+    (s) =>
+      s.semester === classSemNum &&
+      s.section === selectedClass?.section &&
+      (s.assignedFacultyId === activeFaculty?.id || s.assignedFaculty === activeFaculty?.name),
+  );
+  const displayStudents = classStudents;
 
   const [attendanceSheet, setAttendanceSheet] = useState<Record<string, 'present' | 'absent' | 'late'>>(() => {
     const init: Record<string, 'present' | 'absent' | 'late'> = {};
@@ -71,7 +74,7 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
   });
 
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [finalizeResult, setFinalizeResult] = useState<{ success: boolean; smsCount: number; message: string } | null>(null);
+  const [finalizeResult, setFinalizeResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // Todo tasks
   const [tasks, setTasks] = useState<QuickTask[]>([]);
@@ -80,7 +83,13 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
 
   const todayStr = '2026-09-04';
   const todayEntry = workingDays?.find((wd) => wd.date === todayStr);
-  const isWorking = todayEntry ? todayEntry.isWorking : true;
+  const isWorking = todayEntry?.isWorking ?? false;
+  const existingRollCall = rollCallSessions.find(
+    (session) =>
+      session.facultyId === activeFaculty.id &&
+      session.section === selectedClass?.section &&
+      session.date === todayStr,
+  );
 
   const handleToggleTask = (id: string) => {
     setTasks(tasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)));
@@ -107,10 +116,12 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
   };
 
   const setStudentStatus = (studentId: string, status: 'present' | 'absent' | 'late') => {
+    if (existingRollCall) return;
     setAttendanceSheet((prev) => ({ ...prev, [studentId]: status }));
   };
 
   const markAllPresent = () => {
+    if (existingRollCall) return;
     const updated: Record<string, 'present' | 'absent' | 'late'> = {};
     displayStudents.forEach((s) => {
       updated[s.id] = 'present';
@@ -119,12 +130,13 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
   };
 
   const handleFinalizeAttendance = () => {
+    if (!selectedClass) return;
     const records = displayStudents.map((s) => ({
       studentId: s.id,
       status: attendanceSheet[s.id] || 'present'
     }));
 
-    const res = markAndFinalizeAttendance(selectedClassId, records);
+    const res = finalizeRollCall(todayStr, selectedClass.section, records);
     setFinalizeResult(res);
     setShowConfirmModal(false);
 
@@ -159,7 +171,7 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
             Smart Faculty Workspace
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            Logged in as <strong className="text-slate-800">{facultyName}</strong> • Access strictly scoped to assigned students.
+            Logged in as <strong className="text-slate-800">{facultyName}</strong> • Showing the assigned demo roster.
           </p>
         </div>
 
@@ -178,11 +190,13 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
       </div>
 
       {finalizeResult && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3 text-xs text-emerald-900 animate-in fade-in">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+        <div className={`p-4 rounded-2xl border flex items-start gap-3 text-xs animate-in fade-in ${
+          finalizeResult.success ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'
+        }`} role={finalizeResult.success ? 'status' : 'alert'}>
+          <CheckCircle2 className={`w-5 h-5 flex-shrink-0 mt-0.5 ${finalizeResult.success ? 'text-emerald-600' : 'text-rose-600'}`} />
           <div className="space-y-1">
-            <h4 className="font-bold text-sm">Attendance Finalized &amp; Logged</h4>
-            <p className="text-emerald-800 leading-relaxed font-sans">{finalizeResult.message}</p>
+            <h4 className="font-bold text-sm">{finalizeResult.success ? 'Roll-call finalized' : 'Roll-call not finalized'}</h4>
+            <p className="leading-relaxed font-sans">{finalizeResult.message}</p>
           </div>
         </div>
       )}
@@ -198,11 +212,11 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-slate-900" />
                   <h3 className="text-base font-bold text-slate-900">
-                    Roll-Call &amp; Automated SMS Dispatch
+                    Section Roll-Call
                   </h3>
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Finalization updates student attendance records and triggers simulated parent/student SMS.
+                  Finalized roll-calls are stored as local demo data. No SMS or external notifications are sent.
                 </p>
               </div>
 
@@ -212,10 +226,10 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
                 onChange={(e) => setSelectedClassId(e.target.value)}
                 className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-semibold text-slate-900 focus:outline-none"
               >
-                {classes.length === 0 ? (
+                {facultyClasses.length === 0 ? (
                   <option value="">No classes configured</option>
                 ) : (
-                  classes.map((c) => (
+                  facultyClasses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.courseCode} ({c.subjectName})
                     </option>
@@ -241,13 +255,15 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={markAllPresent}
+                  disabled={Boolean(existingRollCall) || displayStudents.length === 0}
                   className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs rounded-full transition-colors cursor-pointer"
                 >
                   Mark All Present
                 </button>
                 <button
                   onClick={() => setShowConfirmModal(true)}
-                  className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs rounded-full transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
+                  disabled={!isWorking || Boolean(existingRollCall) || displayStudents.length === 0}
+                  className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-medium text-xs rounded-full transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
                 >
                   <Send className="w-3 h-3" />
                   <span>Finalize Attendance</span>
@@ -285,6 +301,9 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
                       {/* Status Pill Toggle */}
                       <div className="flex items-center bg-white border border-slate-200 rounded-full p-0.5">
                         <button
+                          type="button"
+                          aria-pressed={status === 'present'}
+                          disabled={Boolean(existingRollCall)}
                           onClick={() => setStudentStatus(st.id, 'present')}
                           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                             status === 'present'
@@ -295,6 +314,9 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
                           Present
                         </button>
                         <button
+                          type="button"
+                          aria-pressed={status === 'late'}
+                          disabled={Boolean(existingRollCall)}
                           onClick={() => setStudentStatus(st.id, 'late')}
                           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                             status === 'late'
@@ -305,6 +327,9 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
                           Late
                         </button>
                         <button
+                          type="button"
+                          aria-pressed={status === 'absent'}
+                          disabled={Boolean(existingRollCall)}
                           onClick={() => setStudentStatus(st.id, 'absent')}
                           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                             status === 'absent'
@@ -329,16 +354,16 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
                 <Calendar className="w-4 h-4 text-slate-900" />
                 <h3 className="text-base font-bold text-slate-900">Today's Academic Schedule</h3>
               </div>
-              <span className="text-xs text-slate-400">{classes.length} Sessions Assigned</span>
+              <span className="text-xs text-slate-400">{facultyClasses.length} Sessions Assigned</span>
             </div>
 
             <div className="space-y-2.5">
-              {classes.length === 0 ? (
+              {facultyClasses.length === 0 ? (
                 <div className="py-6 text-center bg-slate-50 rounded-2xl border border-slate-100">
                   <span className="text-xs text-slate-400 font-medium">No records yet. No lecture or lab sessions scheduled for today.</span>
                 </div>
               ) : (
-                classes.slice(0, 3).map((cls) => (
+                facultyClasses.slice(0, 3).map((cls) => (
                   <div key={cls.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                     <div>
                       <span className="font-bold text-slate-900 block">{cls.courseCode} • {cls.subjectName}</span>
@@ -483,20 +508,12 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
 
             <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-1">
               <div className="flex justify-between">
-                <span className="text-slate-500">Working Day Status:</span>
-                <span className="font-semibold text-slate-900">{isWorking ? 'Verified Working Day' : 'Non-working / Suppressed'}</span>
+                <span className="text-slate-500">Calendar status:</span>
+                <span className="font-semibold text-slate-900">{isWorking ? 'Configured working day' : 'Not a configured working day'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Automated SMS Trigger:</span>
-                <span className="font-semibold text-slate-900">
-                  {isWorking && attendanceSettings.autoSmsOnFinalize
-                    ? `${absentCount * 2} SMS messages (Student & Parent)`
-                    : 'Suppressed per calendar policy'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Audit Trail:</span>
-                <span className="font-semibold text-emerald-700">SHA-256 Ledger Entry</span>
+                <span className="text-slate-500">Storage:</span>
+                <span className="font-semibold text-slate-900">This browser only (demo)</span>
               </div>
             </div>
 
@@ -509,7 +526,8 @@ export const SmartWorkspaceView: React.FC<SmartWorkspaceViewProps> = ({
               </button>
               <button
                 onClick={handleFinalizeAttendance}
-                className="flex-1 py-2 text-xs font-semibold rounded-full bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+                disabled={!isWorking || Boolean(existingRollCall) || displayStudents.length === 0}
+                className="flex-1 py-2 text-xs font-semibold rounded-full bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white cursor-pointer"
               >
                 Confirm &amp; Finalize
               </button>
